@@ -1213,13 +1213,14 @@ function updateStats(mode,count,label){
 
 /* ---------- rendering ---------- */
 
-function createPackCard(pack,idx){
+function createPackCard(pack,idx,viaCat){
   const card=document.createElement("div")
   card.className="card"
   const title=packTitle(pack)
+  const href=viaCat?`?pack=${idx}&via=${encodeURIComponent(viaCat)}`:`?pack=${idx}`
   card.innerHTML=`
     ${newBadge(pack)}
-    <a href="?pack=${idx}">
+    <a href="${href}">
       <img src="${imgSrc(pack.img)}" loading="lazy" alt="${title}">
       <div class="card-overlay">
         <span class="card-title">${title}</span>
@@ -1312,7 +1313,7 @@ function loadMore(){
   for(let i=0;i<packsPerLoad;i++){
     if(renderedCount>=activeList.length) return
     const {pack,idx}=activeList[renderedCount]
-    createPackCard(pack,idx)
+    createPackCard(pack,idx,currentCat)
     renderedCount++
   }
 }
@@ -1325,7 +1326,7 @@ document.getElementById("browseBack").addEventListener("click",()=>{
 
 /* ---------- detail ---------- */
 
-function renderDetail(id){
+function renderDetail(id,viaCat){
   const pack=packs[id]
   if(!pack){
     detailView.innerHTML=`<a href="./" class="back-link">&#8592; Back to all scenepacks</a><p style="color:var(--text-muted)">That scenepack couldn't be found.</p>`
@@ -1333,7 +1334,11 @@ function renderDetail(id){
   }
 
   const title=packTitle(pack)
-  const category=packCategory(pack)
+  const primaryCategory=packCategory(pack)
+  // if the visitor arrived via a specific category (main OR an "also" category),
+  // Back + More From reflect THAT category rather than always the pack's main one
+  const validVia=viaCat&&(viaCat===primaryCategory||packAlso(pack).includes(viaCat))
+  const category=validVia?viaCat:primaryCategory
   const type=linkType(pack.link)
   const tags=(pack.tags&&pack.tags.length)?pack.tags:[category]
   const resolution=pack.res||"4K"
@@ -1375,15 +1380,23 @@ function renderDetail(id){
   moreGrid.innerHTML=""
   document.querySelector(".more-heading").textContent="MORE FROM "+category.toUpperCase()
 
+  const myTags=(pack.tags||[]).map(t=>t.toLowerCase())
   const sameCat=packs.map((p,i)=>i).filter(i=>i!==id&&(packCategory(packs[i])===category||packAlso(packs[i]).includes(category)))
-  const picks=sameCat.slice(0,4)
+  // rank by how many tags each candidate shares with the pack being viewed —
+  // most-related first; ties keep the category's normal order
+  const scored=sameCat.map(i=>{
+    const theirTags=(packs[i].tags||[]).map(t=>t.toLowerCase())
+    const shared=myTags.filter(t=>theirTags.includes(t)).length
+    return {i,shared}
+  }).sort((a,b)=>b.shared-a.shared)
+  const picks=scored.slice(0,4).map(s=>s.i)
   document.querySelector(".more-section").style.display=picks.length?"":"none"
 
   picks.forEach(i=>{
     const p=packs[i]
     const a=document.createElement("a")
     a.className="more-card"
-    a.href=`?pack=${i}`
+    a.href=`?pack=${i}&via=${encodeURIComponent(category)}`
     a.innerHTML=`
       ${newBadge(p)}
       <img src="${imgSrc(p.img)}" loading="lazy" alt="${packTitle(p)}">
@@ -1415,13 +1428,14 @@ async function loadData(){
   const params=new URLSearchParams(window.location.search)
   const packId=params.get("pack")
   const cat=params.get("cat")
+  const via=params.get("via")
 
   if(packId!==null){
     browseView.style.display="none"
     detailView.style.display="block"
     forceDarkHeader=true
     header.classList.add("scrolled")
-    renderDetail(parseInt(packId,10))
+    renderDetail(parseInt(packId,10),via)
     return
   }
 
