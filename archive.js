@@ -280,13 +280,27 @@ async function boot() {
       filter()
     }
   }
-  if (trending.length && $("weekly"))
+  if ($("weekly")) {
     $("weekly").outerHTML = section(esc(copy.trending), trending, "Trending")
+    setupRows()
+  }
 }
 function say(s) {
-  $("toast").textContent = s
+  const toast = $("toast")
+  toast.textContent = s
+  toast.getAnimations().forEach((a) => a.cancel())
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+    toast.animate(
+      [
+        { opacity: 0, translate: "0 18px", scale: 0.96 },
+        { opacity: 1, translate: "0 0", scale: 1, offset: 0.11 },
+        { opacity: 1, translate: "0 0", scale: 1, offset: 0.84 },
+        { opacity: 0, translate: "0 10px", scale: 0.98 },
+      ],
+      { duration: 2450, easing: "ease-in-out", fill: "forwards" },
+    )
   clearTimeout(timer)
-  timer = setTimeout(() => ($("toast").textContent = ""), 3000)
+  timer = setTimeout(() => (toast.textContent = ""), 2450)
 }
 function popup(title, html) {
   modal.innerHTML =
@@ -334,14 +348,17 @@ function uploaded(value) {
   if (!value || !Number.isFinite(date.getTime())) return ""
   return `<time datetime="${date.toISOString()}">Uploaded ${uploadDate.format(date)}</time>`
 }
-function grid(list, mode = "") {
+function grid(list, mode = "", row = false) {
   return (
     '<div class="grid">' +
     list
       .map((p, n) => {
+        const rank = row && mode === "Trending" && n < trending.length
         let badge =
           mode === "Trending"
-            ? "#" + (n + 1)
+            ? row
+              ? ""
+              : "#" + (n + 1)
             : mode === "Updated"
               ? "UPDATED"
               : isNew(p)
@@ -354,7 +371,9 @@ function grid(list, mode = "") {
           encodeURIComponent(p.id) +
           '"><div class="art"><img loading="lazy" alt="" src="' +
           p.img +
-          '"></div>' +
+          '">' +
+          (rank ? '<span class="rank" aria-label="Rank ' + (n + 1) + '">' + (n + 1) + "</span>" : "") +
+          "</div>" +
           (badge ? '<span class="badge">' + badge + "</span>" : "") +
           '<span class="title">' +
           esc(p.title) +
@@ -369,8 +388,48 @@ function grid(list, mode = "") {
     "</div>"
   )
 }
+function setupRows() {
+  for (const rail of app.querySelectorAll(".rail:not([data-ready])")) {
+    rail.dataset.ready = "true"
+    const strip = rail.querySelector(".grid")
+    const [prev, next] = rail.querySelectorAll("button")
+    const update = () => {
+      prev.disabled = strip.scrollLeft < 1
+      next.disabled = strip.scrollLeft >= strip.scrollWidth - strip.clientWidth - 1
+    }
+    const stride = () =>
+      strip.firstElementChild.offsetWidth + parseFloat(getComputedStyle(strip).columnGap)
+    const move = (dir) => {
+      const step = stride()
+      const count = Math.round(strip.clientWidth / step)
+      strip.scrollBy({
+        left: step * count * dir,
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      })
+    }
+    prev.onclick = () => move(-1)
+    next.onclick = () => move(1)
+    strip.onscroll = update
+    strip.scrollLeft = (history.state?.rows?.[rail.dataset.mode] || 0) * stride()
+    update()
+    rowObserver.observe(strip)
+  }
+}
+const rowObserver = new ResizeObserver((entries) => {
+  for (const { target } of entries) target.onscroll?.()
+})
 function section(title, list, mode) {
   if (!list.length) return ""
+  if (mode === "Trending" || mode === "Newest") {
+    let items = list.slice(0, 10)
+    if (mode === "Trending" && items.length < 10) {
+      items.push(...packs.filter((p) => !items.includes(p)).slice(0, 10 - items.length))
+    }
+    return `<section class="rail" data-mode="${mode}" aria-label="${title}">
+      <div class="split"><h2>${title}</h2><div class="arrows">
+      ${["Previous", "Next"].map((dir) => `<button aria-label="${dir} ${title}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>`).join("")}
+      </div></div>${grid(items, mode, true)}</section>`
+  }
   return (
     '<section><div class="split"><h2>' +
     title +
@@ -399,16 +458,12 @@ function home() {
     (exclusive
       ? '<div class="tools"><a class="plain" href="#library">My exclusive library →</a></div>'
       : "") +
-    (exclusive
-      ? section(esc(copy.recent), packs, "Newest")
-      : copy.showRecent === "Hide"
-        ? ""
-        : section(esc(copy.recent), packs, "Newest")) +
-    (copy.showTrending === "Hide"
+    (exclusive || copy.showTrending === "Hide"
       ? ""
       : trending.length
         ? section(esc(copy.trending), trending, "Trending")
         : '<div id="weekly"></div>') +
+    (!exclusive && copy.showRecent === "Hide" ? "" : section(esc(copy.recent), packs, "Newest")) +
     (!exclusive && copy.showCategories === "Hide"
       ? ""
       : '<section><div class="split"><h2>' +
@@ -436,6 +491,7 @@ function home() {
     (!exclusive && copy.showUpdated === "Hide"
       ? ""
       : section(esc(copy.updatedTitle), updated, "Updated"))
+  setupRows()
   if (exclusive) {
     app.querySelector("h1").textContent = copy.exclusiveTitle
     app.querySelector(".hero .label").textContent = copy.exclusiveLabel
@@ -747,6 +803,7 @@ function library() {
 }
 let lastView = ""
 function refresh() {
+  rowObserver.disconnect()
   if (!ready) return
   toggleMenu(false)
   document.title = "sceneagb — ariana grande scenepack archive"
@@ -838,7 +895,15 @@ app.addEventListener("click", (e) => {
       showcase: "showcase",
       pack: packs[current].title,
     }[route] || "home"
-  history.replaceState({ ...history.state, offset: scrollY }, "")
+  const rows = {}
+  for (const rail of app.querySelectorAll(".rail")) {
+    const strip = rail.querySelector(".grid")
+    rows[rail.dataset.mode] = Math.round(
+      strip.scrollLeft /
+        (strip.firstElementChild.offsetWidth + parseFloat(getComputedStyle(strip).columnGap)),
+    )
+  }
+  history.replaceState({ ...history.state, offset: scrollY, rows }, "")
   history.pushState({ source }, "", link.hash)
   refresh()
   scrollTo(0, 0)

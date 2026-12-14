@@ -69,8 +69,24 @@
       drawer.append($("navigation"))
       drawer.showModal()
     } else if (!open && drawer.open) {
-      drawer.close()
-      document.querySelector("header .row").before($("navigation"))
+      const finish = () => {
+        drawer.classList.remove("closing")
+        drawer.close()
+        document.querySelector("header .row").before($("navigation"))
+        $("menu").setAttribute("aria-expanded", "false")
+      }
+      if (matchMedia("(max-width:760px) and (prefers-reduced-motion:no-preference)").matches) {
+        if (drawer.classList.contains("closing")) return
+        drawer.classList.add("closing")
+        drawer
+          .animate(
+            [{ transform: getComputedStyle(drawer).transform }, { transform: "translateX(-100%)" }],
+            { duration: 285, easing: "cubic-bezier(.4,0,.25,1)" },
+          )
+          .finished.then(finish, finish)
+        return
+      }
+      finish()
     }
     $("menu").setAttribute("aria-expanded", String(drawer.open))
   }

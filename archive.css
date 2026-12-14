@@ -168,8 +168,10 @@ section {
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 24px 16px;
+  --cols: 6;
+  --gap: 16px;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 24px var(--gap);
 }
 .card {
   position: relative;
@@ -190,8 +192,26 @@ video {
 img {
   transition: transform 0.35s;
 }
-.card a:hover img {
-  transform: scale(1.05);
+.card .art {
+  position: relative;
+  container-type: inline-size;
+}
+.card .art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px transparent;
+  transition: box-shadow 0.25s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .card a:hover img {
+    transform: scale(1.05);
+  }
+  .card a:hover .art::after {
+    box-shadow: inset 0 0 0 2px var(--gold);
+  }
 }
 .heart,
 .badge {
@@ -219,7 +239,78 @@ img {
   pointer-events: none;
 }
 .rank {
+  position: absolute;
+  left: -0.043em;
+  bottom: -0.11em;
+  font:
+    900 55cqw/0.98 Arial,
+    sans-serif;
+  letter-spacing: -0.085em;
+  color: rgba(16, 15, 20, 0.84);
+  -webkit-text-stroke: max(1.5px, 0.85cqw) #fffaf2;
+  paint-order: stroke fill;
+  filter: drop-shadow(0 2px 6px #0008);
+  pointer-events: none;
+}
+.rail .grid {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% + var(--gap)) / var(--cols) - var(--gap));
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-inline: contain;
+}
+.rail .grid::-webkit-scrollbar {
+  display: none;
+}
+.rail .card {
+  scroll-snap-align: start;
+}
+.rail .card a:focus-visible {
+  outline-offset: -2px;
+  border-radius: 11px;
+}
+.rail .split,
+.arrows {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.rail h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.arrows button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  height: 38px;
+  width: 38px;
+  padding: 0;
+  background: transparent;
   color: var(--gold);
+  border-color: color-mix(in srgb, var(--gold) 45%, transparent);
+}
+.arrows button:first-child svg {
+  transform: rotate(180deg);
+}
+.arrows button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.arrows button:enabled:hover {
+  background: var(--panel);
+  border-color: var(--gold);
+}
+@media (max-width: 720px) {
+  .rail h2 {
+    font-size: clamp(19px, 5.5vw, 28px);
+  }
+  .arrows {
+    gap: 5px;
+  }
 }
 .tools {
   margin: 18px 0;
@@ -286,7 +377,11 @@ footer {
 }
 #toast {
   position: fixed;
-  bottom: 22px;
+  bottom: calc(22px + env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: 90vw;
+  pointer-events: none;
+  box-shadow: 0 8px 26px #0003;
   left: 50%;
   transform: translateX(-50%);
   background: #f4d6b8;
@@ -306,13 +401,14 @@ footer {
 }
 @media (max-width: 1050px) {
   .grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    --cols: 4;
   }
 }
 @media (max-width: 720px) {
   .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 21px 12px;
+    --cols: 2;
+    --gap: 12px;
+    row-gap: 21px;
   }
   nav {
     order: 3;
@@ -529,7 +625,7 @@ nav .on {
   height: 100%;
   object-fit: cover;
 }
-.grid .card:hover .title {
+.grid .card a:hover .title {
   color: var(--gold);
 }
 .grid > .card .title {
@@ -692,9 +788,14 @@ footer {
   width: min(82vw, 334px);
   margin: 0;
   height: 100dvh;
+  background: color-mix(in srgb, var(--bg) 63%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
+  border-right: 1px solid var(--line);
+  box-shadow: 10px 0 45px #0003;
   max-height: none;
   max-width: none;
-  border: 0;
+  border-width: 0 1px 0 0;
   border-radius: 0;
   padding: 22px 24px;
   overflow-y: auto;
@@ -714,15 +815,14 @@ footer {
   box-shadow: none;
 }
 #drawer::backdrop {
-  background: #000a;
-  backdrop-filter: blur(4px);
+  background: #0004;
 }
 body:has(#drawer[open]) {
   overflow: hidden;
 }
 @media (prefers-reduced-motion: no-preference) {
   #drawer[open] {
-    animation: slide-in 0.2s ease-out;
+    animation: slide-in 0.46s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
   @keyframes slide-in {
     from {
@@ -757,7 +857,8 @@ body:has(#drawer[open]) {
 }
 @media (min-width: 1650px) {
   .grid {
-    gap: 26px 22px;
+    --gap: 22px;
+    row-gap: 26px;
   }
   .grid > .card .title {
     font-size: 23px;
@@ -1374,10 +1475,14 @@ header .brand {
     animation: reveal 0.24s ease-out;
   }
   #drawer[open] nav {
-    animation-delay: 0.06s;
+    animation-delay: 0.13s;
     animation-fill-mode: backwards;
   }
-  #drawer[open]::backdrop,
+  #drawer.closing::backdrop {
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+  #drawer[open]:not(.closing)::backdrop,
   #app::before {
     animation: fade 0.22s ease-out;
   }
@@ -1514,5 +1619,26 @@ main .hero > * {
   }
   .heart.saved svg {
     animation: like 0.25s ease-out;
+  }
+}
+
+button.heart,
+button.heart:hover,
+button.heart:active {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  scale: 1;
+  color: white;
+  border-color: #ffffff23;
+}
+button.heart.saved {
+  color: #ff7197;
+}
+button.heart:focus:not(:focus-visible) {
+  outline: none;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #drawer {
+    background: var(--bg);
   }
 }
