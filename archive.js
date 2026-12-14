@@ -1,7 +1,17 @@
-function toggleMenu(force) {
-  const open = $("navigation").classList.toggle("open", force)
-  $("menu").setAttribute("aria-expanded", String(open))
-  $("menu").textContent = open ? "Close" : "Menu"
+const page = document.body.dataset.page || "archive"
+const exclusive = page === "exclusive"
+const libraryKey = exclusive ? "sceneagb-exclusive-library" : "sceneagb-library"
+let ready = false
+function toggleMenu(open) {
+  const drawer = $("drawer")
+  if (open && !drawer.open) {
+    drawer.append($("navigation"))
+    drawer.showModal()
+  } else if (!open && drawer.open) {
+    drawer.close()
+    document.querySelector("header .row").before($("navigation"))
+  }
+  $("menu").setAttribute("aria-expanded", String(drawer.open))
 }
 const fields = [
   "Resolution",
@@ -45,7 +55,7 @@ function track(type, pack = "") {
 function theme(toggle = true) {
   if (toggle) document.body.classList.toggle("light")
   const light = document.body.classList.contains("light")
-  $("footerLogo").src = light ? "images/logo-light.png" : "images/logo.png"
+  $("footerLogo").src = light ? "/images/logo-light.png" : "/images/logo.png"
   try {
     localStorage.setItem("sceneagb-theme", light ? "light" : "dark")
   } catch {}
@@ -54,7 +64,7 @@ function persist() {
   const ids = (items) => [...items].map((i) => packs[i].id)
   try {
     localStorage.setItem(
-      "sceneagb-library",
+      libraryKey,
       JSON.stringify({
         fav: ids(fav),
         history: ids(historyList),
@@ -68,7 +78,7 @@ function persist() {
 }
 function restore() {
   try {
-    const data = JSON.parse(localStorage.getItem("sceneagb-library") || "{}")
+    const data = JSON.parse(localStorage.getItem(libraryKey) || "{}")
     const indices = (items) =>
       (items || []).map((id) => packs.findIndex((p) => p.id === id)).filter((i) => i >= 0)
     fav = new Set(indices(data.fav))
@@ -90,7 +100,7 @@ function formatTitle(imgPath) {
 function imgSrc(path) {
   if (!path) return ""
   if (path.startsWith("http")) return path
-  if (path.startsWith("r2/")) return "/" + path
+  if (path.startsWith("images/") || path.startsWith("r2/")) return "/" + path
   return path
 }
 
@@ -263,18 +273,21 @@ async function boot() {
     if (!r.ok) throw Error()
     return r.json()
   }
+  $("drawer").addEventListener("cancel", (e) => {
+    e.preventDefault()
+    toggleMenu(false)
+  })
+  $("drawer").addEventListener("click", (e) => {
+    if (e.target === $("drawer") && e.clientX >= $("drawer").getBoundingClientRect().right)
+      toggleMenu(false)
+  })
+  matchMedia("(min-width: 761px)").addEventListener("change", (e) => {
+    if (e.matches) toggleMenu(false)
+  })
+  if (page !== "archive") document.querySelector('nav a[href="/' + page + '/"]').classList.add("on")
   $("navigation").addEventListener("click", () => toggleMenu(false))
   const account = get("/api/me").catch(() => ({}))
-  const weekly = get("/api/trending").catch(() => [])
-  try {
-    const data = await get("/api/packs").catch(async () => ({ packs: await get("/packs.json") }))
-    buildCatalogue(data)
-    refresh()
-  } catch {
-    app.innerHTML =
-      '<p>Unable to load the archive. <button onclick="location.reload()">Retry</button></p>'
-    return
-  }
+  const weekly = page !== "archive" ? [] : get("/api/trending").catch(() => [])
   me = await account
   if (me.loggedIn) {
     $("account").textContent = me.username + " · Log out"
@@ -282,7 +295,31 @@ async function boot() {
     if (me.isAdmin)
       document.querySelector("nav").insertAdjacentHTML("beforeend", '<a href="/admin/">Admin</a>')
   }
-  if (["#requests", "#showcase"].includes(location.hash)) refresh()
+  if (page === "about") return
+  if (exclusive) {
+    if (!me.loggedIn) return gate("login")
+    try {
+      const res = await fetch("/api/exclusive-packs")
+      if (!res.ok) return gate(res.status === 401 ? "login" : res.status === 403 ? "role" : "error")
+      buildCatalogue(await res.json())
+      ready = true
+      refresh()
+    } catch {
+      gate("error")
+    }
+    return
+  }
+  try {
+    const data = await get("/api/packs").catch(async () => ({ packs: await get("/packs.json") }))
+    buildCatalogue(data)
+    ready = true
+    refresh()
+  } catch {
+    app.innerHTML =
+      '<p>Unable to load the archive. <button onclick="location.reload()">Retry</button></p>'
+    return
+  }
+
   const titles = await weekly
   trending = titles.map((t) => packs.find((p) => p.title.slice(0, 120) === t)).filter(Boolean)
   if (trending.length && $("filters")) {
@@ -374,9 +411,24 @@ function section(title, list, mode) {
     "</section>"
   )
 }
+function gate(mode) {
+  const message =
+    mode === "login"
+      ? "Sign in with Discord to verify your booster status."
+      : mode === "role"
+        ? "Only active server boosters can enter. If you just boosted the server, refresh this page."
+        : "We couldn’t check your access. Please try again."
+  app.innerHTML = `<div class="hero intro"><div class="label">sceneagb / boosters only</div><h1>Exclusive scenepacks</h1></div>
+  <section class="gate"><h2>Booster access</h2><p>${message}</p><div class="row">
+  ${mode === "login" ? '<a class="action primary" href="/auth/login?redirect=/exclusive/">Verify with Discord →</a>' : '<button class="primary" onclick="location.reload()">Refresh</button>'}
+  <a class="action" href="https://discord.gg/HdQSnmwqVz" target="_blank" rel="noopener">Join Discord ↗</a></div></section>`
+}
 function home() {
   app.innerHTML =
     `<div class="hero"><div class="label">sceneagb / ariana grande</div><h1>Scenepack archive</h1><form onsubmit="event.preventDefault();location.hash='browse/Newest//'+encodeURIComponent(this.q.value)"><input name="q" type="search" aria-label="Search archive" placeholder="Search scenepacks, shows, tours…"><button aria-label="Search">→</button></form></div>` +
+    (exclusive
+      ? '<div class="tools"><a class="plain" href="#library">My exclusive library →</a></div>'
+      : "") +
     section("Recently added", packs, "Newest") +
     (trending.length ? section("Trending this week", trending, "Trending") : '<div id="weekly"></div>') +
     '<section><div class="split"><h2>Browse by category</h2><a class="plain" href="#browse">All packs →</a></div><div class="grid">' +
@@ -400,6 +452,13 @@ function home() {
       .join("") +
     "</div></section>" +
     section("Recently updated", updated, "Updated")
+  if (exclusive) {
+    app.querySelector("h1").textContent = "Exclusive scenepacks"
+    app.querySelector(".hero .label").textContent = "sceneagb / booster access"
+    if (!packs.length)
+      app.innerHTML =
+        '<div class="hero intro"><h1>Exclusive scenepacks</h1></div><p>No exclusive packs yet.</p>'
+  }
 }
 function options(arr, v) {
   return arr.map((x) => "<option " + (x === v ? "selected" : "") + ">" + esc(x) + "</option>").join("")
@@ -525,7 +584,7 @@ function filter(event) {
         "</button>"
       : "") +
     "</div>" +
-    (list.length ? grid(list, o) : 'No matches. <a class="plain" href="#requests">Request a pack →</a>')
+    (list.length ? grid(list, o) : 'No matches. <a class="plain" href="/#requests">Request a pack →</a>')
 }
 function follow(i) {
   following.has(i) ? following.delete(i) : following.add(i)
@@ -573,7 +632,7 @@ function detail(p) {
           : "",
       )
       .join("") +
-    `<div class="tools"><button class="primary" onclick="download()">${p.folder ? "Open folder" : "Download"} on MEGA ↗</button><button onclick="collect()">+ Collection</button><button onclick="copyText(location.href)">Share</button></div><div class="row">Credit @sceneagb <button class="plain" onclick="copyText('scenepack: @sceneagb')">Copy credit</button></div><div class="tools"><button onclick="report()">${reports.has(i) ? "Reported" : "Report broken link"}</button></div><small>Opens MEGA in a new tab · Credit required</small></div></div>` +
+    `<div class="tools"><button class="primary" onclick="download()">${p.folder ? "Open folder" : "Download"} on MEGA ↗</button><button onclick="collect()">+ Collection</button><button onclick="copyText(location.href)">Share</button></div><div class="row">Credit is required <button class="credit" title="Copy @sceneagb" onclick="copyText('@sceneagb')">@sceneagb</button></div><div class="tools"><button onclick="report()">${reports.has(i) ? "Reported" : "Report broken link"}</button></div><small>Opens MEGA in a new tab</small></div></div>` +
     section(
       "More from " + esc(activeCat),
       packs.filter((a) => a.cats.includes(activeCat) && a !== p),
@@ -652,6 +711,7 @@ function library() {
 }
 let lastView = ""
 function refresh() {
+  if (!ready) return
   toggleMenu(false)
   document.title = "sceneagb — ariana grande scenepack archive"
   if (!location.hash.startsWith("#pack/")) lastView = ""
@@ -666,7 +726,15 @@ function refresh() {
         }
       }),
     route = parts[0] || "home"
-  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("on", a.hash === "#" + route))
+  if (!exclusive)
+    document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("on", a.hash === "#" + route))
+  if (exclusive) {
+    document.title = "Exclusive — sceneagb"
+    if (["requests", "showcase"].includes(route)) {
+      location.replace("/#" + route)
+      return
+    }
+  }
   if (route === "browse") browse(parts)
   else if (route === "library") library()
   else if (route === "requests") board()

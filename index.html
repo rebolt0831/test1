@@ -16,9 +16,9 @@
     <meta property="og:image" content="https://newsceneagb.pages.dev/images/preview.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://newsceneagb.pages.dev/images/preview.png" />
-    <link rel="apple-touch-icon" href="images/favicon.png" />
+    <link rel="apple-touch-icon" href="/images/favicon.png" />
 
-    <link rel="icon" type="image/png" href="images/favicon.png" />
+    <link rel="icon" type="image/png" href="/images/favicon.png" />
 
     <meta name="google-site-verification" content="jD0V2QANDvKtEC8ZcUBWf_XNZXmUTMlgfTkj7qdZT8g" />
 
@@ -45,6 +45,24 @@
   </head>
   <body>
     <header>
+      <button
+        id="menu"
+        aria-label="Open menu"
+        aria-controls="drawer"
+        aria-expanded="false"
+        onclick="toggleMenu(true)"
+      >
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M2 5h20M2 12h20M2 19h20" />
+        </svg>
+      </button>
       <a class="brand" href="#home">sceneagb</a>
       <nav id="navigation">
         <a href="#home">Home</a><a href="#browse">Browse</a><a href="#library">My library</a
@@ -52,12 +70,16 @@
         ><a href="/exclusive/">Exclusive</a><a href="/about/">About</a>
       </nav>
       <div class="row">
-        <button id="menu" aria-controls="navigation" aria-expanded="false" onclick="toggleMenu()">
-          Menu</button
-        ><a id="account" href="/auth/login?redirect=/">Log in</a
+        <a id="account" href="/auth/login?redirect=/">Log in</a
         ><button aria-label="Switch theme" onclick="theme()">◐</button>
       </div>
     </header>
+    <dialog id="drawer" aria-label="Site navigation">
+      <div class="split">
+        <a class="brand" href="/">sceneagb</a
+        ><button aria-label="Close menu" onclick="toggleMenu(false)">✕</button>
+      </div>
+    </dialog>
     <main id="app"><p role="status">Loading scenepacks…</p></main>
     <dialog id="modal"></dialog>
     <div id="toast" role="status"></div>
@@ -65,10 +87,10 @@
       <img
         class="footer-logo-img"
         id="footerLogo"
-        src="images/logo.png"
+        src="/images/logo.png"
         alt="sceneagb"
-        data-dark="images/logo.png"
-        data-light="images/logo-light.png"
+        data-dark="/images/logo.png"
+        data-light="/images/logo-light.png"
         onerror="this.outerHTML='<div class=&quot;footer-logo&quot;>sceneagb</div>'"
       />
       <div class="footer-tag">Premium scenepacks, catalogued for editors.</div>
