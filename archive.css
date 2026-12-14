@@ -1,3 +1,8 @@
+@font-face {
+  font-family: "Generic Typic";
+  src: url("/images/Generic-G50-CC-Typic-DEMO.otf") format("opentype");
+  font-display: swap;
+}
 * {
   box-sizing: border-box;
 }
@@ -91,12 +96,12 @@ h2,
 .brand,
 nav a,
 .title {
-  font-family: "Bebas Neue", Impact, sans-serif;
+  font-family: "Generic Typic", Arial, sans-serif;
   font-weight: 400;
   line-height: 1.04;
   letter-spacing: 0.025em;
   margin: 0;
-  text-transform: uppercase;
+  text-transform: none;
 }
 .brand {
   font-size: 35px;
@@ -127,7 +132,7 @@ footer {
   color: var(--gold);
   letter-spacing: 0.09em;
   font-size: 11px;
-  text-transform: uppercase;
+  text-transform: none;
 }
 .plain {
   background: none;
@@ -234,9 +239,9 @@ img {
 }
 .detail {
   display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
   gap: 5%;
-  max-width: 1320px;
+  max-width: none;
   margin: 30px auto 58px;
 }
 .detail h1 {
@@ -759,5 +764,218 @@ body:has(#drawer[open]) {
   }
   .hero {
     padding: clamp(56px, 4.5vw, 100px);
+  }
+}
+
+html {
+  scroll-padding-top: 94px;
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  background: var(--bg);
+  box-shadow: 0 0 0 100vmax var(--bg);
+  clip-path: inset(0 -100vmax);
+  align-items: center;
+}
+header .row,
+header .brand,
+#account {
+  display: flex;
+  align-items: center;
+}
+#account {
+  display: block;
+  line-height: 40px;
+}
+#theme,
+#drawer button,
+#menu {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  flex: none;
+  place-items: center;
+  line-height: 1;
+}
+#theme,
+#drawer button {
+  display: grid;
+}
+#theme svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  fill: none;
+}
+#theme .moon,
+body.light #theme .sun {
+  display: none;
+}
+body.light #theme .moon {
+  display: block;
+}
+#menu {
+  margin-left: -8px;
+}
+#drawer .brand {
+  user-select: none;
+}
+#drawer button {
+  font-size: 18px;
+}
+.tagList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 24px;
+}
+.tagList:empty {
+  display: none;
+}
+.tag {
+  display: inline-flex;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  color: var(--gold);
+  font-size: 13px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+.tag:hover,
+#filterToggle[aria-expanded="true"] {
+  border-color: var(--gold);
+}
+#selectedTag:not(:empty) {
+  margin-bottom: 18px;
+}
+#filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+}
+#query {
+  min-width: 0;
+  width: 100%;
+}
+#filterOptions:not([hidden]) {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: repeat(6, minmax(0, 1fr)) auto;
+  gap: 10px;
+}
+#filterOptions select {
+  min-width: 0;
+  width: 100%;
+}
+.detail {
+  align-items: center;
+  gap: clamp(28px, 4vw, 88px);
+}
+.detail h1 {
+  font-size: clamp(36px, 3.8vw, 74px);
+  line-height: 1.08;
+  letter-spacing: 0;
+}
+.detail .field {
+  padding: 13px 0;
+}
+.detail .field,
+.detail .muted,
+.detail .row {
+  font-size: clamp(13px, 0.8vw, 16px);
+}
+.detail .tools button {
+  padding: 13px 16px;
+}
+h1,
+h2,
+.title,
+.brand,
+nav a {
+  letter-spacing: 0;
+}
+nav a {
+  font-size: 17px;
+}
+.grid > .card .title {
+  letter-spacing: 0;
+  line-height: 1.17;
+  min-height: 2.34em;
+  font-size: clamp(17px, 1.15vw, 22px);
+}
+@media (max-width: 1200px) {
+  #filterOptions:not([hidden]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  header {
+    gap: 8px;
+  }
+  header nav {
+    gap: 7px;
+  }
+  nav a {
+    font-size: 16px;
+  }
+}
+@media (max-width: 760px) {
+  #filterOptions:not([hidden]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  header {
+    flex-wrap: nowrap;
+    padding: 10px 0;
+  }
+  header .row {
+    flex-wrap: nowrap;
+  }
+  header .brand {
+    font-size: 26px;
+  }
+  #query,
+  #filterOptions select {
+    font-size: 16px;
+  }
+  #account {
+    font-size: 12px;
+  }
+  html {
+    scroll-padding-top: 72px;
+  }
+}
+@media (max-width: 380px) {
+  header .brand {
+    font-size: 22px;
+  }
+  header .row {
+    gap: 4px;
+  }
+  #account {
+    max-width: 56px;
+  }
+}
+
+header .brand {
+  transform: translateY(0.07em);
+}
+@media (max-width: 720px) {
+  #archiveTitle {
+    font-size: clamp(25px, 7.6vw, 40px);
+    margin-top: 12px;
+  }
+  .detail h1 {
+    font-size: clamp(30px, 8vw, 36px);
+  }
+  .hero h1 {
+    overflow-wrap: anywhere;
+    font-size: clamp(27px, 8vw, 36px);
+  }
+  #filterOptions button {
+    grid-column: 1/-1;
   }
 }

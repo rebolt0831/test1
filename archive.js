@@ -55,6 +55,7 @@ function track(type, pack = "") {
 function theme(toggle = true) {
   if (toggle) document.body.classList.toggle("light")
   const light = document.body.classList.contains("light")
+  $("theme").setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode")
   $("footerLogo").src = light ? "/images/logo-light.png" : "/images/logo.png"
   try {
     localStorage.setItem("sceneagb-theme", light ? "light" : "dark")
@@ -236,6 +237,7 @@ function buildCatalogue(data) {
     )
     return {
       ...p,
+      tags: [...new Set((p.tags || []).map((t) => t.trim().toLowerCase()).filter(Boolean))],
       index,
       title,
       cat,
@@ -464,11 +466,12 @@ function options(arr, v) {
   return arr.map((x) => "<option " + (x === v ? "selected" : "") + ">" + esc(x) + "</option>").join("")
 }
 function browse(parts) {
-  let [, order, c, q, y, r, size] = parts
+  let [, order, c, q, y, r, size, tag] = parts
+  const tags = [...new Set(packs.flatMap((p) => p.tags))].sort((a, b) => a.localeCompare(b))
   app.innerHTML =
     '<div id="returnLink"></div><h1 id="archiveTitle">Browse scenepacks</h1><div class="tools" id="filters"><input id="query" aria-label="Search" type="search" placeholder="Search the archive" value="' +
     esc(q || "") +
-    '">' +
+    '"><button id="filterToggle" aria-expanded="false" aria-controls="filterOptions">Filters</button><div id="filterOptions" hidden>' +
     [
       ["Category", ["All scenepacks", ...groups], groups[c]],
       [
@@ -509,10 +512,16 @@ function browse(parts) {
         ],
         order,
       ],
+      ["Tag", ["All tags", ...tags], tag],
     ]
       .map(([label, a, v]) => '<select aria-label="' + label + '">' + options(a, v) + "</select>")
       .join("") +
-    '<button onclick="location.hash=\'browse\';browse([])">Clear</button></div><div id="results"></div>'
+    '<button onclick="location.hash=\'browse\';browse([])">Clear</button></div></div><div id="selectedTag"></div><div id="results"></div>'
+  $("filterToggle").onclick = () => {
+    const panel = $("filterOptions")
+    panel.hidden = !panel.hidden
+    $("filterToggle").setAttribute("aria-expanded", String(!panel.hidden))
+  }
   $("filters").oninput = filter
   filter()
 }
@@ -520,13 +529,27 @@ function norm(s) {
   return s.toLowerCase().replace(/[^a-z0-9]/g, "")
 }
 function filter(event) {
-  let [c, y, r, s, o] = [...$("filters").querySelectorAll("select")].map((e) => e.value),
+  let [c, y, r, s, o, tag] = [...$("filters").querySelectorAll("select")].map((e) => e.value),
     q = $("query").value,
     idx = groups.indexOf(c)
   if (event?.target.getAttribute("aria-label") === "Category" && idx >= 0) {
     history.replaceState({ ...history.state, offset: scrollY }, "")
     history.pushState({ source: $("archiveTitle").textContent }, "", location.href)
   }
+  const tagSelect = $("filters").querySelector('[aria-label="Tag"]')
+  const tagged = tagSelect.selectedIndex > 0
+  const count = [...$("filterOptions").querySelectorAll("select")].filter(
+    (el) => el.selectedIndex > 0,
+  ).length
+  $("filterToggle").textContent = count ? "Filters (" + count + ")" : "Filters"
+  $("selectedTag").innerHTML = tagged
+    ? '<button class="tag" aria-label="Remove tag filter">' + esc(tag) + " ×</button>"
+    : ""
+  if (tagged)
+    $("selectedTag").firstChild.onclick = () => {
+      tagSelect.selectedIndex = 0
+      filter()
+    }
   const input = $("query")
   if (input.dataset.category !== c) {
     input.dataset.category = c
@@ -544,7 +567,8 @@ function filter(event) {
   history.replaceState(
     history.state,
     "",
-    "#browse/" + [o, idx < 0 ? "" : idx, q, y, r, s].map(encodeURIComponent).join("/"),
+    "#browse/" +
+      [o, idx < 0 ? "" : idx, q, y, r, s, ...(tagged ? [tag] : [])].map(encodeURIComponent).join("/"),
   )
   let list = (o === "Trending" ? trending : o === "Updated" ? updated : packs).filter((p) => {
     let gb =
@@ -563,6 +587,7 @@ function filter(event) {
     )
     return (
       q.split(/\s+/).every((w) => str.includes(norm(w))) &&
+      (!tagged || p.tags.includes(tag)) &&
       (idx < 0 || p.cats.includes(c)) &&
       (y === "Year" || (p.show[6] && y === p.values[6])) &&
       (r === "Quality" || (p.show[0] && r === p.values[0])) &&
@@ -625,6 +650,18 @@ function detail(p) {
     "</span><h1>" +
     esc(p.title) +
     "</h1>" +
+    '<div class="tagList">' +
+    p.tags
+      .map(
+        (tag) =>
+          '<a class="tag" href="#browse/Newest///Year/Quality/Size/' +
+          encodeURIComponent(tag) +
+          '">' +
+          esc(tag) +
+          "</a>",
+      )
+      .join("") +
+    "</div>" +
     fields
       .map((k, j) =>
         p.show[j] && p.values[j].trim()

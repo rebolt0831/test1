@@ -37,7 +37,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
 
@@ -71,13 +71,21 @@
       </nav>
       <div class="row">
         <a id="account" href="/auth/login?redirect=/">Log in</a
-        ><button aria-label="Switch theme" onclick="theme()">◐</button>
+        ><button id="theme" aria-label="Switch to light mode" onclick="theme()">
+          <svg class="sun" aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+          </svg>
+          <svg class="moon" aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M21 13A9 9 0 0 1 11 3a9.1 9.1 0 1 0 10 10Z" />
+          </svg>
+        </button>
       </div>
     </header>
     <dialog id="drawer" aria-label="Site navigation">
       <div class="split">
-        <a class="brand" href="/">sceneagb</a
-        ><button aria-label="Close menu" onclick="toggleMenu(false)">✕</button>
+        <span class="brand">sceneagb</span
+        ><button autofocus aria-label="Close menu" onclick="toggleMenu(false)">✕</button>
       </div>
     </dialog>
     <main id="app"><p role="status">Loading scenepacks…</p></main>
