@@ -24,7 +24,6 @@ const siteFields = {
   },
   "Browse and packs": {
     browseTitle: "Browse scenepacks",
-    packLabel: "sceneagb / scenepacks",
     credit: "@sceneagb",
     related: "More from",
   },

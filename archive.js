@@ -593,7 +593,7 @@ function follow(i) {
 }
 function detail(p) {
   if (!p) {
-    app.innerHTML = hero("Scenepack unavailable") + '<p> <a href="#browse">Browse scenepacks →</a></p>'
+    app.innerHTML = '<p>Scenepack unavailable. <a href="#browse">Browse scenepacks →</a></p>'
     return
   }
   document.title = p.title + " — sceneagb"
@@ -609,7 +609,6 @@ function detail(p) {
     ? '<button class="plain" onclick="history.back()">&#8592; Back to ' + esc(source) + "</button>"
     : '<a href="#home" class="plain">&#8592; Back to home</a>'
   app.innerHTML =
-    hero(p.title, copy.packLabel + " / " + activeCat) +
     '<div class="split">' +
     back +
     (me.isAdmin ? '<button onclick="editPack()">⚙ Edit scenepack</button>' : "") +
@@ -626,7 +625,9 @@ function detail(p) {
     esc(activeCat) +
     " · " +
     (p.folder ? "MEGA folder" : "Single video") +
-    "</span>" +
+    "</span><h1>" +
+    esc(p.title) +
+    "</h1>" +
     '<div class="tagList">' +
     p.tags
       .map(
