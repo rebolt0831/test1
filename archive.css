@@ -240,14 +240,14 @@ img {
 }
 .rank {
   position: absolute;
-  left: -0.043em;
-  bottom: -0.11em;
+  right: -0.035em;
+  bottom: -0.21em;
   font:
     900 55cqw/0.98 Arial,
     sans-serif;
   letter-spacing: -0.085em;
-  color: rgba(16, 15, 20, 0.84);
-  -webkit-text-stroke: max(1.5px, 0.85cqw) #fffaf2;
+  color: #fff;
+  -webkit-text-stroke: max(2px, 1.15cqw) #080808;
   paint-order: stroke fill;
   filter: drop-shadow(0 2px 6px #0008);
   pointer-events: none;
@@ -1161,6 +1161,22 @@ header .row {
   font-size: 11px;
   display: block;
   line-height: 1.55;
+}
+@media (max-width: 720px) {
+  .grid > .card > a {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .grid > .card .title {
+    flex: 1 0 auto;
+    min-height: 2.48em;
+    margin: 8px 0 3px;
+  }
+  .grid > .card .art {
+    flex: none;
+    width: 100%;
+  }
 }
 .categories a {
   position: relative;

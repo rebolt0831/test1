@@ -285,7 +285,7 @@ async function boot() {
     setupRows()
   }
 }
-function say(s) {
+function say(s, duration = 2450) {
   const toast = $("toast")
   toast.textContent = s
   toast.getAnimations().forEach((a) => a.cancel())
@@ -297,10 +297,10 @@ function say(s) {
         { opacity: 1, translate: "0 0", scale: 1, offset: 0.84 },
         { opacity: 0, translate: "0 10px", scale: 0.98 },
       ],
-      { duration: 2450, easing: "ease-in-out", fill: "forwards" },
+      { duration, easing: "linear", fill: "forwards" },
     )
   clearTimeout(timer)
-  timer = setTimeout(() => (toast.textContent = ""), 2450)
+  timer = setTimeout(() => (toast.textContent = ""), duration)
 }
 function popup(title, html) {
   modal.innerHTML =
@@ -335,7 +335,7 @@ function toggleFav(i) {
       button.classList.toggle("saved", fav.has(i))
       button.querySelector("svg").setAttribute("fill", fav.has(i) ? "currentColor" : "none")
     })
-  say(fav.has(i) ? "Saved to favourites" : "Removed from favourites")
+  say(fav.has(i) ? "Saved to favourites" : "Removed from favourites", 1200)
 }
 const uploadDate = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
