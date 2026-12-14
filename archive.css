@@ -866,7 +866,7 @@ body.light #theme .moon {
 #filterOptions:not([hidden]) {
   display: grid;
   grid-column: 1/-1;
-  grid-template-columns: repeat(6, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
   gap: 10px;
 }
 #filterOptions select {
@@ -978,4 +978,261 @@ header .brand {
   #filterOptions button {
     grid-column: 1/-1;
   }
+}
+
+header {
+  width: min(94%, 1340px);
+  top: 12px;
+  margin: 14px auto 26px;
+  padding: 10px 16px 10px 26px;
+  border: 1px solid var(--line);
+  border-radius: 60px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 8px 32px #0002;
+  clip-path: none;
+  flex-wrap: nowrap;
+}
+header nav {
+  width: auto;
+  order: 0;
+  flex-wrap: nowrap;
+  gap: clamp(5px, 1vw, 15px);
+}
+header nav a {
+  font-size: 15px;
+  white-space: nowrap;
+}
+header .brand {
+  font-size: 27px;
+}
+header .row {
+  flex-wrap: nowrap;
+  gap: 9px;
+  flex-direction: row-reverse;
+}
+#theme {
+  border-radius: 50%;
+  background: transparent;
+  border-color: transparent;
+}
+#theme:hover {
+  background: var(--panel);
+}
+#account:not(.signed-in) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: var(--ink);
+  color: var(--bg);
+  border-radius: 40px;
+  padding: 0 16px;
+  max-width: none;
+  height: 40px;
+  font:
+    600 14px Arial,
+    sans-serif;
+}
+#account svg {
+  width: 18px;
+  height: 18px;
+}
+#account:hover {
+  opacity: 0.86;
+}
+.heart {
+  display: grid;
+  place-items: center;
+}
+.heart svg {
+  height: 18px;
+  width: 18px;
+}
+.grid > .card .title {
+  font-size: clamp(15px, 0.88vw, 18px);
+  line-height: 1.24;
+  min-height: 0;
+  text-wrap: pretty;
+  margin: 10px 0 4px;
+}
+.card time {
+  color: var(--soft);
+  font-size: 11px;
+  display: block;
+  line-height: 1.55;
+}
+.categories a {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  aspect-ratio: 1;
+  padding: clamp(12px, 1.2vw, 24px);
+  color: white;
+}
+.categories .art,
+.categories a:after {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+}
+.categories a:after {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(transparent 35%, #0005 60%, #000e);
+}
+.categories .title {
+  margin: 0 0 5px;
+  line-height: 1.12;
+  font-size: clamp(18px, 1.3vw, 28px);
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 5px #0009;
+}
+.categories small {
+  color: #eee;
+  font-size: 12px;
+}
+.categories a:hover img {
+  transform: scale(1.05);
+}
+#filterOptions {
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+#filterOptions select {
+  padding: 12px;
+  background: var(--bg);
+  border-radius: 10px;
+  text-overflow: ellipsis;
+}
+#filterOptions select:hover,
+#filterOptions select:focus {
+  border-color: var(--gold);
+}
+#filterOptions select:focus-visible {
+  outline: 1px solid var(--gold);
+}
+@supports (appearance: base-select) {
+  #filterOptions select,
+  #filterOptions select::picker(select) {
+    appearance: base-select;
+  }
+  #filterOptions select::picker(select) {
+    background: var(--panel);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 6px;
+    box-shadow: 0 12px 40px #0005;
+    margin-block: 5px;
+    max-height: min(360px, 45vh);
+    scrollbar-width: thin;
+  }
+  #filterOptions select::picker-icon {
+    color: var(--gold);
+    transition: transform 0.15s;
+  }
+  #filterOptions select:open::picker-icon {
+    transform: rotate(180deg);
+  }
+  #filterOptions option {
+    padding: 10px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  #filterOptions option:checked {
+    color: var(--gold);
+    background: var(--bg);
+  }
+  #filterOptions option:hover,
+  #filterOptions option:focus {
+    color: var(--bg);
+    background: var(--gold);
+  }
+}
+@media (min-width: 761px) and (max-width: 1190px) {
+  header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    border-radius: 24px;
+    padding: 8px 20px;
+    gap: 2px;
+  }
+  header nav {
+    grid-row: 2;
+    grid-column: 1/-1;
+    justify-content: space-evenly;
+  }
+  html {
+    scroll-padding-top: 128px;
+  }
+}
+@media (max-width: 760px) {
+  header {
+    top: 7px;
+    margin: 8px auto 19px;
+    padding: 6px 8px 6px 14px;
+    gap: 5px;
+  }
+  header .brand {
+    font-size: 21px;
+  }
+  header .row {
+    gap: 2px;
+  }
+  #account:not(.signed-in) {
+    font-size: 11px;
+    gap: 5px;
+    height: 36px;
+    padding: 0 10px;
+  }
+  #account svg {
+    width: 16px;
+    height: 16px;
+  }
+  .card time {
+    font-size: 10px;
+  }
+  #filterOptions {
+    padding: 9px;
+  }
+  #filterOptions select {
+    font-size: 14px;
+  }
+}
+@media (max-width: 390px) {
+  header .brand {
+    font-size: 18px;
+  }
+  #account:not(.signed-in) {
+    padding: 0 7px;
+    font-size: 10px;
+  }
+  header {
+    gap: 0;
+  }
+}
+@media (max-width: 350px) {
+  #account:not(.signed-in) span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  #account:not(.signed-in) {
+    width: 36px;
+    justify-content: center;
+  }
+}
+.heart {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  padding: 0;
 }

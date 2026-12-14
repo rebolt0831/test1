@@ -235,9 +235,17 @@ function buildCatalogue(data) {
           ["res", "size", "fps", "duration", "videos", "format", "year", "updated"][i],
         ),
     )
+    if (/^4\s*k$/i.test(values[0])) values[0] = "4K"
+    const tags = [...new Set((p.tags || []).map((t) => t.trim().toLowerCase()).filter(Boolean))]
+    const years = [
+      ...new Set(
+        [...tags, ...(show[6] ? [values[6]] : [])].flatMap((t) => t.match(/\b(?:19|20)\d{2}\b/g) || []),
+      ),
+    ]
     return {
       ...p,
-      tags: [...new Set((p.tags || []).map((t) => t.trim().toLowerCase()).filter(Boolean))],
+      tags,
+      years,
       index,
       title,
       cat,
@@ -292,6 +300,7 @@ async function boot() {
   const weekly = page !== "archive" ? [] : get("/api/trending").catch(() => [])
   me = await account
   if (me.loggedIn) {
+    $("account").classList.add("signed-in")
     $("account").textContent = me.username + " · Log out"
     $("account").href = "/auth/logout"
     if (me.isAdmin)
@@ -358,7 +367,7 @@ function heart(i) {
     '" onclick="toggleFav(' +
     i +
     ')">' +
-    (fav.has(i) ? "♥" : "♡") +
+    `<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="${fav.has(i) ? "currentColor" : "none"}"><path d="M12 6C8 1 2 4 2 9c0 4.2 4.7 8.2 8.2 10.6 1.2.8 2.4.8 3.6 0C17.3 17.2 22 13.2 22 9c0-5-6-8-10-3Z"/></svg>` +
     "</button>"
   )
 }
@@ -367,6 +376,17 @@ function toggleFav(i) {
   persist()
   refresh()
   say(fav.has(i) ? "Saved to favourites" : "Removed from favourites")
+}
+const uploadDate = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Europe/London",
+})
+function uploaded(value) {
+  const date = new Date(Number(value))
+  if (!value || !Number.isFinite(date.getTime())) return ""
+  return `<time datetime="${date.toISOString()}">Uploaded ${uploadDate.format(date)}</time>`
 }
 function grid(list, mode = "") {
   return (
@@ -392,7 +412,9 @@ function grid(list, mode = "") {
           (badge ? '<span class="badge">' + badge + "</span>" : "") +
           '<span class="title">' +
           esc(p.title) +
-          "</span></a>" +
+          "</span>" +
+          uploaded(p.added) +
+          "</a>" +
           heart(p.i) +
           "</article>"
         )
@@ -433,7 +455,7 @@ function home() {
       : "") +
     section("Recently added", packs, "Newest") +
     (trending.length ? section("Trending this week", trending, "Trending") : '<div id="weekly"></div>') +
-    '<section><div class="split"><h2>Browse by category</h2><a class="plain" href="#browse">All packs →</a></div><div class="grid">' +
+    '<section><div class="split"><h2>Browse by category</h2><a class="plain" href="#browse">All packs →</a></div><div class="grid categories">' +
     groups
       .map((g, i) => {
         let a = packs.filter((p) => p.cats.includes(g))
@@ -467,26 +489,19 @@ function options(arr, v) {
 }
 function browse(parts) {
   let [, order, c, q, y, r, size, tag] = parts
-  const tags = [...new Set(packs.flatMap((p) => p.tags))].sort((a, b) => a.localeCompare(b))
+  if (/^(19|20)\d{2}$/.test(tag)) {
+    y = tag
+    tag = ""
+  }
+  if (/^4\s*k$/i.test(r)) r = "4K"
+  const years = [...new Set(packs.flatMap((p) => p.years))].sort().reverse()
   app.innerHTML =
     '<div id="returnLink"></div><h1 id="archiveTitle">Browse scenepacks</h1><div class="tools" id="filters"><input id="query" aria-label="Search" type="search" placeholder="Search the archive" value="' +
     esc(q || "") +
     '"><button id="filterToggle" aria-expanded="false" aria-controls="filterOptions">Filters</button><div id="filterOptions" hidden>' +
     [
       ["Category", ["All scenepacks", ...groups], groups[c]],
-      [
-        "Year",
-        [
-          "Year",
-          ...new Set(
-            packs
-              .filter((p) => p.show[6])
-              .map((p) => p.values[6])
-              .filter(Boolean),
-          ),
-        ],
-        y,
-      ],
+      ["Year", ["Year", ...years], y],
       [
         "Quality",
         [
@@ -512,11 +527,11 @@ function browse(parts) {
         ],
         order,
       ],
-      ["Tag", ["All tags", ...tags], tag],
     ]
       .map(([label, a, v]) => '<select aria-label="' + label + '">' + options(a, v) + "</select>")
       .join("") +
     '<button onclick="location.hash=\'browse\';browse([])">Clear</button></div></div><div id="selectedTag"></div><div id="results"></div>'
+  $("filters").dataset.tag = tag || ""
   $("filterToggle").onclick = () => {
     const panel = $("filterOptions")
     panel.hidden = !panel.hidden
@@ -529,15 +544,15 @@ function norm(s) {
   return s.toLowerCase().replace(/[^a-z0-9]/g, "")
 }
 function filter(event) {
-  let [c, y, r, s, o, tag] = [...$("filters").querySelectorAll("select")].map((e) => e.value),
+  let [c, y, r, s, o] = [...$("filters").querySelectorAll("select")].map((e) => e.value),
     q = $("query").value,
     idx = groups.indexOf(c)
   if (event?.target.getAttribute("aria-label") === "Category" && idx >= 0) {
     history.replaceState({ ...history.state, offset: scrollY }, "")
     history.pushState({ source: $("archiveTitle").textContent }, "", location.href)
   }
-  const tagSelect = $("filters").querySelector('[aria-label="Tag"]')
-  const tagged = tagSelect.selectedIndex > 0
+  const tag = $("filters").dataset.tag
+  const tagged = Boolean(tag)
   const count = [...$("filterOptions").querySelectorAll("select")].filter(
     (el) => el.selectedIndex > 0,
   ).length
@@ -547,7 +562,7 @@ function filter(event) {
     : ""
   if (tagged)
     $("selectedTag").firstChild.onclick = () => {
-      tagSelect.selectedIndex = 0
+      $("filters").dataset.tag = ""
       filter()
     }
   const input = $("query")
@@ -589,7 +604,7 @@ function filter(event) {
       q.split(/\s+/).every((w) => str.includes(norm(w))) &&
       (!tagged || p.tags.includes(tag)) &&
       (idx < 0 || p.cats.includes(c)) &&
-      (y === "Year" || (p.show[6] && y === p.values[6])) &&
+      (y === "Year" || p.years.includes(y)) &&
       (r === "Quality" || (p.show[0] && r === p.values[0])) &&
       (s === "Size" ||
         (p.show[1] && (s === "Under 1 GB" ? gb < 1 : s === "1–5 GB" ? gb >= 1 && gb <= 5 : gb > 5)))
