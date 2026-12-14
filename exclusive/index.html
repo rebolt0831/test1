@@ -1487,9 +1487,6 @@ function renderDetail(id,viaCat){
   const category=validVia?viaCat:primaryCategory
   const type=linkType(pack.link)
   const tags=(pack.tags&&pack.tags.length)?pack.tags:[category]
-  const resolution=pack.res||"4K"
-  const size=pack.size||"—"
-
   const ICON_RES=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M8 21h8"/></svg>`
   const ICON_SIZE=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6"/><path d="M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/></svg>`
   const ICON_TAG=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41 12 22 2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><circle cx="7.5" cy="7.5" r="1"/></svg>`
@@ -1504,10 +1501,25 @@ function renderDetail(id,viaCat){
   document.querySelector("#detailView .back-link").href="?cat="+encodeURIComponent(category)
   document.querySelector("#detailView .back-link").innerHTML="&#8592; Back to "+category
 
-  document.getElementById("detailMeta").innerHTML=`
-    <div class="meta-row"><span class="meta-label mono">${ICON_RES} RESOLUTION</span><span class="meta-value">${resolution}</span></div>
-    <div class="meta-row"><span class="meta-label mono">${ICON_SIZE} STORAGE SIZE</span><span class="meta-value">${size}</span></div>
-  `
+  const meta=document.getElementById("detailMeta")
+  meta.replaceChildren()
+  for(const [key,label] of Object.entries({res:'Resolution',size:'Storage size',fps:'Frame rate',duration:'Duration',videos:'Videos',format:'Format',year:'Year',updated:'Last updated'})){
+    if(!pack[key]||(pack.hidden||[]).includes(key))continue
+    const row=document.createElement('div')
+    row.className='meta-row'
+    row.innerHTML=`<span class="meta-label mono">${key==='res'?ICON_RES:key==='size'?ICON_SIZE:''} ${label.toUpperCase()}</span><span class="meta-value"></span>`
+    row.lastElementChild.textContent=key==='updated'?new Date(pack.updated).toLocaleDateString('en-GB',{timeZone:'UTC'}):pack[key]
+    meta.append(row)
+  }
+  if(pack.video){
+    const preview=document.createElement('video')
+    preview.controls=true
+    preview.playsInline=true
+    preview.preload='none'
+    preview.style.width='100%'
+    preview.src=pack.video
+    meta.append(preview)
+  }
   document.getElementById("detailTags").innerHTML=`
     <span class="tags-label">${ICON_TAG}</span>
     ${tags.map(t=>`<span class="tag-pill">${t}</span>`).join("")}
@@ -1734,7 +1746,7 @@ async function initAccount(){
         }
       })
       if(!nav.querySelector('a[href*="request"]')){
-        aboutLink.insertAdjacentHTML("beforebegin",'<a href="../request/">Request</a>')
+        aboutLink.insertAdjacentHTML("beforebegin",'<a href="/#requests">Requests</a>')
       }
       if(me.isAdmin){
         nav.insertAdjacentHTML("beforeend",'<a href="../admin/">Admin</a>')

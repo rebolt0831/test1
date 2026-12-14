@@ -1,0 +1,183 @@
+let entries = [],
+  boardVersion = 0
+async function community(data) {
+  const res = await fetch(
+    "/api/community",
+    data
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }
+      : {},
+  )
+  if (!res.ok) throw Error((await res.json()).error)
+  return res.json()
+}
+function board() {
+  loadBoard(false)
+}
+function showcase() {
+  loadBoard(true)
+}
+async function loadBoard(edits) {
+  const version = ++boardVersion
+  const route = location.hash
+  renderBoard(edits, "Loading…")
+  try {
+    const result = await community()
+    if (location.hash !== route || version !== boardVersion) return
+    entries = result
+    renderBoard(edits)
+  } catch {
+    if (location.hash === route && version === boardVersion)
+      renderBoard(edits, "Could not load entries. Please try again later.")
+  }
+}
+function renderBoard(edits, message = "") {
+  const controls = (i, request) =>
+    me.isAdmin
+      ? `<div class="row">${request ? '<button onclick="manage(' + i + ',&quot;promote&quot;)">Move to coming soon</button>' : ""}<button class="plain" onclick="manage(${i},'remove')">Remove</button></div>`
+      : ""
+  const add = (type) =>
+    me.isAdmin
+      ? `<button onclick="editor('${type}')">+ Add ${type === "edit" ? "edit" : type === "soon" ? "upcoming pack" : "voting option"}</button>`
+      : ""
+  const rows = (type) =>
+    message ||
+    entries
+      .map((a, i) => {
+        if (a.type !== type) return ""
+        if (type === "edit") {
+          const pack = packs.find((p) => p.id === a.pack)
+          return `<article class="box showfilm">${pack ? '<img src="' + pack.img + '" alt="">' : ""}<span class="title">${esc(a.title)}</span><p>Edited by ${esc(a.credit)}</p><a class="primary" style="display:inline-block;padding:10px;border-radius:8px" href="${esc(a.url)}" rel="noopener noreferrer" target="_blank">Watch edit ↗</a>${pack ? '<p><a class="plain" href="#pack/' + encodeURIComponent(pack.id) + '">' + esc(pack.title) + " →</a></p>" : ""}${controls(i)}</article>`
+        }
+        if (type === "soon")
+          return `<article class="box"><span class="label">In progress</span><span class="title">${esc(a.title)}</span>${controls(i)}</article>`
+        return `<article class="box"><div class="split"><span class="label">Requested</span><button aria-pressed="${a.mine}" class="${a.mine ? "on" : ""}" onclick="vote(${i},this)">${a.mine ? "✓ Voted" : "↑ Vote"} · ${a.votes}</button></div><span class="title">${esc(a.title)}</span>${controls(i, true)}</article>`
+      })
+      .join("") ||
+    '<p class="muted">Nothing here yet.</p>'
+  app.innerHTML = edits
+    ? `<section><div class="split"><h1>Editor showcase</h1>${add("edit")}</div><p class="muted">Made with sceneagb packs and shared with permission.</p><div class="community">${rows("edit")}</div></section>`
+    : `<section><div class="split"><h2>Coming soon</h2>${add("soon")}</div><div class="community">${rows("soon")}</div></section><section><div class="split"><h2>Requests</h2><div class="row">${add("request")}<button class="primary" onclick="requestForm()">+ Request a pack</button></div></div><p class="muted">Vote for the packs you want next. Tap again to undo.</p><div id="votes">${rows("request")}</div></section>`
+}
+function verified() {
+  if (me.hasAccess) return true
+  popup(
+    "Verified members",
+    me.loggedIn
+      ? '<p>Verify your membership in the sceneagb Discord to continue.</p><a href="https://discord.gg/HdQSnmwqVz">Open Discord ↗</a>'
+      : '<a href="/auth/login?redirect=/">Log in with Discord →</a>',
+  )
+  return false
+}
+async function vote(i, btn) {
+  if (!verified()) return
+  const a = entries[i]
+  btn.disabled = true
+  try {
+    await community({ action: "vote", id: a.id, on: !a.mine })
+    a.mine = !a.mine
+    a.votes += a.mine ? 1 : -1
+    if (btn.isConnected) renderBoard(false)
+  } catch {
+    say("Could not save your vote. Please retry.")
+    btn.disabled = false
+  }
+}
+async function manage(i, action) {
+  if (action === "remove" && !confirm("Remove this entry from the public page?")) return
+  const a = entries[i]
+  try {
+    await community({ action, id: a.id })
+    if (action === "remove") entries = entries.filter((x) => x !== a)
+    else a.type = "soon"
+    if (["#requests", "#showcase"].includes(location.hash)) renderBoard(location.hash === "#showcase")
+  } catch {
+    say("Could not save changes. Please retry.")
+  }
+}
+function editor(type) {
+  popup(
+    "Publish entry",
+    `<form id="publish" class="entry"><label>Title<input name="title" required maxlength="120"></label>${type === "edit" ? `<label>Editor credit<input name="credit" required></label><label>Edit link<input name="url" type="url" required placeholder="https://"></label><label>Scenepack<select name="pack">${packs.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.title) + "</option>").join("")}</select></label><label><input type="checkbox" name="permission" required> I have permission to feature this edit with this credit.</label>` : ""}<p role="status"></p><button class="primary">Publish</button></form>`,
+  )
+  $("publish").onsubmit = async (e) => {
+    e.preventDefault()
+    const f = e.target,
+      data = { ...Object.fromEntries(new FormData(f)), action: "add", type }
+    f.querySelector("button").disabled = true
+    try {
+      const result = await community(data)
+      entries.unshift(result.entry)
+      modal.close()
+      if (["#requests", "#showcase"].includes(location.hash)) renderBoard(location.hash === "#showcase")
+    } catch (err) {
+      f.querySelector("p").textContent = err.message
+      f.querySelector("button").disabled = false
+    }
+  }
+}
+function requestForm(report = false) {
+  if (!verified()) return
+  const pack = packs[current]
+  popup(
+    report ? "Report broken link" : "Request a pack",
+    `<form id="ask" class="entry"><label>Title<input name="title" required maxlength="100" value="${report ? esc(("Broken link — " + pack.title).slice(0, 100)) : ""}"></label>
+ <label>Description (optional)<textarea name="message" maxlength="500">${report ? esc(location.href) : ""}</textarea></label>
+ <label>Pictures (optional)<input id="pictures" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple></label>
+ <small>Up to three images, 5 MB each. Sent to the team on Discord for review.</small><div class="shots" id="shots"></div><p role="status"></p><button class="primary">Send ${report ? "report" : "request"}</button></form>`,
+  )
+  const form = $("ask"),
+    status = form.querySelector("p"),
+    files = []
+  function paint() {
+    $("shots").replaceChildren()
+    files.forEach((f, j) => {
+      const button = document.createElement("button"),
+        im = document.createElement("img")
+      button.type = "button"
+      button.textContent = "Remove ×"
+      im.src = f.url
+      im.alt = f.file.name
+      button.prepend(im)
+      $("shots").append(button)
+      button.onclick = () => {
+        URL.revokeObjectURL(f.url)
+        files.splice(j, 1)
+        paint()
+      }
+    })
+  }
+  modal.addEventListener("close", () => files.forEach((f) => URL.revokeObjectURL(f.url)), { once: true })
+  $("pictures").onchange = (e) => {
+    status.textContent = ""
+    for (const file of e.target.files) {
+      if (
+        files.length >= 3 ||
+        file.size > 5242880 ||
+        !["image/png", "image/jpeg", "image/gif", "image/webp"].includes(file.type)
+      ) {
+        status.textContent = "Some images could not be added. Check type, size and count."
+        continue
+      }
+      files.push({ file, url: URL.createObjectURL(file) })
+    }
+    e.target.value = ""
+    paint()
+  }
+  form.onsubmit = async (e) => {
+    e.preventDefault()
+    const data = new FormData(form)
+    files.forEach((f) => data.append("files", f.file))
+    const button = form.querySelector(".primary")
+    button.disabled = true
+    try {
+      const res = await fetch("/api/request", { method: "POST", body: data })
+      if (!res.ok) throw Error((await res.json()).error)
+      if (report) reports.add(pack.i)
+      if (form.isConnected) modal.close()
+      say(report ? "Report sent" : "Request sent for review")
+    } catch (err) {
+      status.textContent = err.message
+      button.disabled = false
+    }
+  }
+}

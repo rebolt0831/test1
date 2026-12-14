@@ -774,8 +774,13 @@ function renderPacks(){
         </div>
         <div class="field"><label>Tags (comma separated)</label><input data-f="tags" data-i="${mi}" value="${esc((p.tags||[]).join(", "))}" placeholder="performance, 2026"></div>
         <div class="field" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-          <div><label>Resolution</label><input data-f="res" data-i="${mi}" value="${esc(p.res||"")}" placeholder="4K"></div>
-          <div><label>Storage size</label><input data-f="size" data-i="${mi}" value="${esc(p.size||"")}" placeholder="1.2 GB"></div>
+          ${Object.entries({res:'Resolution',size:'Storage size',fps:'Frame rate',duration:'Duration',videos:'Videos',format:'Format',year:'Year'}).map(([key,label])=>`
+            <div><label><input type="checkbox" style="width:auto" data-f="visible" data-key="${key}" data-i="${mi}" ${(p.hidden||[]).includes(key)?'':'checked'}> ${label}</label>
+            <input data-f="${key}" data-i="${mi}" value="${esc(p[key]||'')}" placeholder="Optional"></div>`).join('')}
+          <div><label>Preview video URL</label><input data-f="video" data-i="${mi}" value="${esc(p.video||'')}" placeholder="Optional HTTPS video"></div>
+          <div><label><input type="checkbox" style="width:auto" data-i="${mi}" data-f="visible" data-key="updated" ${(p.hidden||[]).includes('updated')?'':'checked'}> Last updated</label>
+          <input type="date" data-i="${mi}" data-f="updated" value="${p.updated?new Date(p.updated).toISOString().slice(0,10):''}"></div>
+          <small>Untick to hide a field. Blank fields stay hidden.</small>
         </div>
         <div class="pack-actions">
           <div class="order-btns">
@@ -792,7 +797,14 @@ function renderPacks(){
   packList.querySelectorAll("input,select").forEach(el=>{
     el.addEventListener("input",()=>{
       const i=+el.dataset.i, f=el.dataset.f
-      if(f==="tags"){
+      if(f==="visible"){
+        const keys=new Set(packs[i].hidden||[])
+        if(el.checked)keys.delete(el.dataset.key)
+        else keys.add(el.dataset.key)
+        packs[i].hidden=[...keys]
+      }else if(f==="updated"){
+        packs[i].updated=el.valueAsNumber||0
+      }else if(f==="tags"){
         packs[i].tags=el.value.split(",").map(t=>t.trim()).filter(Boolean)
       }else{
         packs[i][f]=el.value
@@ -1001,7 +1013,7 @@ function mergeDatasets(theirs){
     return addToFront?[...additions,...result]:[...result,...additions]
   }
 
-  const normP=p=>({id:p.id||genId(),img:p.img||"",link:p.link||"",title:p.title||"",category:p.category||"",tags:p.tags||[],res:p.res||"",size:p.size||"",also:p.also||[],added:p.added||0})
+  const normP=p=>({...p,id:p.id||genId(),img:p.img||"",link:p.link||"",title:p.title||"",category:p.category||"",tags:p.tags||[],res:p.res||"",size:p.size||"",also:p.also||[],added:p.added||0})
   const normC=c=>({id:c.id||genId(),name:c.name||"",img:c.img||"",added:c.added||0})
 
   const theirData={
@@ -1117,7 +1129,7 @@ async function init(){
   document.getElementById("adminName").textContent=check.username
   topbarRight.style.display="flex"
 
-  const normPack=p=>({
+  const normPack=p=>({...p,
     id:p.id||genId(),
     img:p.img||"",link:p.link||"",title:p.title||"",
     category:p.category||"",tags:p.tags||[],res:p.res||"",size:p.size||"",

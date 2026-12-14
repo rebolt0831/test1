@@ -1,0 +1,75 @@
+import { verifySession, getCookie, isLiveAdmin } from "../_lib/session.js"
+
+const reply = (data, status = 200) =>
+  Response.json(data, { status, headers: { "Cache-Control": "no-store" } })
+const fail = (error, status = 400) => reply({ error }, status)
+async function list(kv, prefix) {
+  const keys = []
+  let cursor
+  do {
+    const page = await kv.list({ prefix, cursor })
+    keys.push(...page.keys)
+    cursor = page.list_complete ? null : page.cursor
+  } while (cursor)
+  return keys
+}
+export async function onRequest({ request, env }) {
+  const kv = env.SCENEAGB_KV
+  if (!kv) return fail("Board unavailable", 503)
+  const user = await verifySession(getCookie(request, "session"), env.SESSION_SECRET)
+  const key = "community:v1"
+  const items = (await kv.get(key, "json")) || []
+  if (request.method === "GET") {
+    const votes = items.some((i) => i.type === "request") ? await list(kv, "vote:") : []
+    return reply(
+      items.map((item) => {
+        if (item.type !== "request") return item
+        const prefix = "vote:" + item.id + ":"
+        return {
+          ...item,
+          votes: votes.filter((v) => v.name.startsWith(prefix)).length,
+          mine: votes.some((v) => v.name === prefix + user?.id),
+        }
+      }),
+    )
+  }
+  if (request.method !== "POST" || request.headers.get("Origin") !== new URL(request.url).origin)
+    return fail("Invalid request", 403)
+  if (!user) return fail("Log in to continue", 401)
+  const body = await request.json()
+  const item = items.find((i) => i.id === body.id)
+  if (body.action === "vote") {
+    if (!user.hasAccess || !user.id) return fail("Verified members only", 403)
+    if (item?.type !== "request") return fail("Voting closed")
+    const name = "vote:" + item.id + ":" + user.id
+    if (body.on) await kv.put(name, "1")
+    else await kv.delete(name)
+    return reply({ ok: true })
+  }
+  if (!(await isLiveAdmin(user, env))) return fail("Team only", 403)
+  if (body.action === "remove" && item) items.splice(items.indexOf(item), 1)
+  else if (body.action === "promote" && item?.type === "request") item.type = "soon"
+  else if (body.action === "add") {
+    const clean = (k) =>
+      String(body[k] || "")
+        .trim()
+        .slice(0, 120)
+    const entry = { id: crypto.randomUUID(), title: clean("title"), type: clean("type") }
+    if (!entry.title || !["soon", "request", "edit"].includes(entry.type))
+      return fail("Choose a type and title")
+    if (entry.type === "edit") {
+      entry.credit = clean("credit")
+      entry.pack = String(body.pack || "").slice(0, 300)
+      entry.url = String(body.url || "").slice(0, 1000)
+      if (!entry.credit || !entry.pack || !body.permission || !/^https:\/\//i.test(entry.url))
+        return fail("Credit, permission, pack and HTTPS link required")
+    }
+    if (items.length >= 100) return fail("Remove an older entry first")
+    items.unshift(entry)
+  } else return fail("Entry unavailable")
+  await kv.put(key, JSON.stringify(items))
+  return reply({
+    ok: true,
+    entry: body.action === "add" ? { ...items[0], mine: false, votes: 0 } : null,
+  })
+}

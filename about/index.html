@@ -669,7 +669,7 @@ html.light .site-header.scrolled{background:rgba(247,244,239,.88);}
       const nav=document.querySelector("nav.main-nav")
       const aboutLink=nav.querySelector('a[href*="about"]')||nav.lastElementChild
       if(!nav.querySelector('a[href*="request"]')){
-        aboutLink.insertAdjacentHTML("beforebegin",'<a href="../request/">Request</a>')
+        aboutLink.insertAdjacentHTML("beforebegin",'<a href="/#requests">Requests</a>')
       }
       if(me.isAdmin){
         document.querySelector("nav.main-nav").insertAdjacentHTML("beforeend",'<a href="../admin/">Admin</a>')
