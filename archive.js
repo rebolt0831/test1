@@ -353,10 +353,9 @@ function grid(list, mode = "", row = false) {
     '<div class="grid">' +
     list
       .map((p, n) => {
-        const rank = row && mode === "Trending" && n < trending.length
-        let badge =
+        const badge =
           mode === "Trending"
-            ? row
+            ? row && n >= trending.length
               ? ""
               : "#" + (n + 1)
             : mode === "Updated"
@@ -371,9 +370,7 @@ function grid(list, mode = "", row = false) {
           encodeURIComponent(p.id) +
           '"><div class="art"><img loading="lazy" alt="" src="' +
           p.img +
-          '">' +
-          (rank ? '<span class="rank" aria-label="Rank ' + (n + 1) + '">' + (n + 1) + "</span>" : "") +
-          "</div>" +
+          '"></div>' +
           (badge ? '<span class="badge">' + badge + "</span>" : "") +
           '<span class="title">' +
           esc(p.title) +

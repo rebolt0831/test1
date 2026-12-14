@@ -238,17 +238,6 @@ img {
   border-radius: 5px;
   pointer-events: none;
 }
-.rank {
-  position: absolute;
-  right: -0.035em;
-  bottom: -0.21em;
-  font:
-    900 55cqw/0.98 Arial,
-    sans-serif;
-  letter-spacing: -0.085em;
-  color: #d3d3d3;
-  pointer-events: none;
-}
 .rail .grid {
   grid-template-columns: none;
   grid-auto-flow: column;
