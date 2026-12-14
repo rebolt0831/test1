@@ -500,7 +500,7 @@ nav .on {
 .hero {
   position: relative;
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 0;
 }
 .hero input {
   box-shadow: 0 6px 30px #0003;
@@ -960,9 +960,6 @@ nav a {
   }
 }
 
-header .brand {
-  transform: translateY(0.07em);
-}
 @media (max-width: 720px) {
   #archiveTitle {
     font-size: clamp(25px, 7.6vw, 40px);
@@ -985,11 +982,14 @@ header {
   top: 12px;
   margin: 14px auto 26px;
   padding: 10px 16px 10px 26px;
-  border: 1px solid var(--line);
-  border-radius: 60px;
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
-  backdrop-filter: blur(20px);
-  box-shadow: 0 8px 32px #0002;
+  border: 0;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--bg) 58%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  box-shadow:
+    0 6px 24px #0003,
+    inset 0 0 22px #8881;
   clip-path: none;
   flex-wrap: nowrap;
 }
@@ -1141,6 +1141,7 @@ header .row {
     transform: rotate(180deg);
   }
   #filterOptions option {
+    margin-block: 4px;
     padding: 10px 12px;
     border-radius: 8px;
     cursor: pointer;
@@ -1150,7 +1151,7 @@ header .row {
     background: var(--bg);
   }
   #filterOptions option:hover,
-  #filterOptions option:focus {
+  #filterOptions option:focus-visible {
     color: var(--bg);
     background: var(--gold);
   }
@@ -1159,7 +1160,6 @@ header .row {
   header {
     display: grid;
     grid-template-columns: 1fr auto;
-    border-radius: 24px;
     padding: 8px 20px;
     gap: 2px;
   }
@@ -1235,4 +1235,186 @@ header .row {
   height: 34px;
   border-radius: 50%;
   padding: 0;
+}
+
+header nav a[href$="#home"] {
+  display: none;
+}
+header .brand {
+  line-height: 40px;
+  padding-top: 2px;
+  white-space: nowrap;
+}
+#menu svg {
+  display: block;
+}
+@media (max-width: 760px) {
+  #menu {
+    appearance: none;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0 0 0 -8px;
+    padding: 0;
+  }
+  header .row {
+    min-width: 0;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  header {
+    background: var(--panel);
+  }
+}
+.profile {
+  position: relative;
+  min-width: 0;
+}
+.profile summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 10px;
+  padding: 5px 10px 5px 5px;
+  height: 40px;
+}
+.profile summary::-webkit-details-marker {
+  display: none;
+}
+.profile summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.profile[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+.profile summary:hover,
+.profile[open] summary,
+.profile a:hover {
+  background: var(--panel);
+}
+.profile .username {
+  max-width: min(15ch, 20vw);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--gold);
+  color: var(--bg);
+  font-weight: 600;
+}
+.avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.profile a {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  padding: 14px 18px;
+  min-width: 150px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: 0 10px 34px #0004;
+}
+@media (max-width: 380px) {
+  .profile summary {
+    gap: 5px;
+    padding-inline: 2px 5px;
+  }
+  .profile .username {
+    max-width: 15vw;
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app:not(:has(.hero, > p[role="status"]))::before {
+    content: "";
+    display: block;
+    border-radius: 14px;
+    height: clamp(90px, 12vw, 220px);
+    margin-bottom: clamp(18px, 2vw, 36px);
+    background:
+      linear-gradient(90deg, #0a090b66, transparent),
+      url(/images/banner.gif) center 40% / cover;
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  header,
+  #app > :not(.grid),
+  #filterOptions:not([hidden]),
+  .profile[open] a,
+  #modal[open],
+  #drawer[open] nav,
+  .wrap,
+  .gate {
+    animation: reveal 0.24s ease-out;
+  }
+  #drawer[open] nav {
+    animation-delay: 0.06s;
+    animation-fill-mode: backwards;
+  }
+  #drawer[open]::backdrop,
+  #app::before {
+    animation: fade 0.22s ease-out;
+  }
+  #app img.loaded {
+    animation: fade 0.28s ease-out;
+  }
+  button,
+  nav a,
+  .profile summary,
+  .profile summary::after,
+  .card > a,
+  .brand,
+  .profile a,
+  .action {
+    transition:
+      color 0.16s,
+      background-color 0.16s,
+      scale 0.14s,
+      transform 0.18s;
+  }
+  button:active,
+  nav a:active,
+  .profile summary:active,
+  .card > a:active,
+  .brand:active,
+  .action:active {
+    scale: 0.97;
+  }
 }

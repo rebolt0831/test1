@@ -14,7 +14,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
+<link rel="stylesheet" href="/archive.css">
 <style>
+.wrap .field{display:block;padding:0;border:0;}
 
 :root{
   --bg:#18181b;
@@ -54,30 +56,7 @@ body{
 .mono{font-family:'JetBrains Mono',monospace;}
 a{color:inherit;}
 
-.topbar{
-  position:sticky;
-  top:0;
-  z-index:50;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:16px;
-  padding:14px 24px;
-  background:var(--bg);
-  border-bottom:1px solid var(--line);
-  flex-wrap:wrap;
-}
 
-.topbar-title{
-  font-family:'Bebas Neue',sans-serif;
-  font-size:24px;
-  letter-spacing:1.5px;
-}
-
-.topbar-right{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
-
-.topbar a.plain{font-size:12px;color:var(--text-muted);text-decoration:none;}
-.topbar a.plain:hover{color:var(--text);}
 
 .btn{
   border:none;
@@ -438,17 +417,9 @@ input::placeholder{color:var(--text-muted);}
 
 </head>
 
-<body>
-
-<div class="topbar">
-  <div class="topbar-title">sceneagb admin</div>
-  <div class="topbar-right" id="topbarRight" style="display:none">
-    <span style="font-size:13px;color:var(--text-muted)">Logged in as <strong id="adminName" style="color:var(--text)"></strong></span>
-    <a class="plain" href="../">← Back to site</a>
-    <a class="plain" href="/auth/logout">Log out</a>
-  </div>
-</div>
-
+<body data-page="admin">
+<script src="/site-header.js"></script>
+<main><div class="hero intro"><h1>Admin</h1></div></main>
 <!-- gate -->
 <div class="gate" id="gate" style="display:none">
   <h2 id="gateTitle">Team login</h2>
@@ -531,7 +502,6 @@ const gateTitle=document.getElementById("gateTitle")
 const gateText=document.getElementById("gateText")
 const panel=document.getElementById("panel")
 const savebar=document.getElementById("savebar")
-const topbarRight=document.getElementById("topbarRight")
 const catList=document.getElementById("catList")
 const packList=document.getElementById("packList")
 const saveStatus=document.getElementById("saveStatus")
@@ -1126,8 +1096,6 @@ async function init(){
     return
   }
 
-  document.getElementById("adminName").textContent=check.username
-  topbarRight.style.display="flex"
 
   const normPack=p=>({...p,
     id:p.id||genId(),

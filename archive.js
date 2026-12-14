@@ -2,17 +2,6 @@ const page = document.body.dataset.page || "archive"
 const exclusive = page === "exclusive"
 const libraryKey = exclusive ? "sceneagb-exclusive-library" : "sceneagb-library"
 let ready = false
-function toggleMenu(open) {
-  const drawer = $("drawer")
-  if (open && !drawer.open) {
-    drawer.append($("navigation"))
-    drawer.showModal()
-  } else if (!open && drawer.open) {
-    drawer.close()
-    document.querySelector("header .row").before($("navigation"))
-  }
-  $("menu").setAttribute("aria-expanded", String(drawer.open))
-}
 const fields = [
   "Resolution",
   "Storage size",
@@ -51,15 +40,6 @@ function track(type, pack = "") {
   fetch("/api/track", { method: "POST", body: JSON.stringify({ type, pack }), keepalive: true }).catch(
     () => {},
   )
-}
-function theme(toggle = true) {
-  if (toggle) document.body.classList.toggle("light")
-  const light = document.body.classList.contains("light")
-  $("theme").setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode")
-  $("footerLogo").src = light ? "/images/logo-light.png" : "/images/logo.png"
-  try {
-    localStorage.setItem("sceneagb-theme", light ? "light" : "dark")
-  } catch {}
 }
 function persist() {
   const ids = (items) => [...items].map((i) => packs[i].id)
@@ -274,38 +254,14 @@ function buildCatalogue(data) {
   restore()
 }
 async function boot() {
-  try {
-    if (localStorage.getItem("sceneagb-theme") === "light") theme()
-  } catch {}
   track("visit")
   const get = async (path) => {
     const r = await fetch(path)
     if (!r.ok) throw Error()
     return r.json()
   }
-  $("drawer").addEventListener("cancel", (e) => {
-    e.preventDefault()
-    toggleMenu(false)
-  })
-  $("drawer").addEventListener("click", (e) => {
-    if (e.target === $("drawer") && e.clientX >= $("drawer").getBoundingClientRect().right)
-      toggleMenu(false)
-  })
-  matchMedia("(min-width: 761px)").addEventListener("change", (e) => {
-    if (e.matches) toggleMenu(false)
-  })
-  if (page !== "archive") document.querySelector('nav a[href="/' + page + '/"]').classList.add("on")
-  $("navigation").addEventListener("click", () => toggleMenu(false))
-  const account = get("/api/me").catch(() => ({}))
   const weekly = page !== "archive" ? [] : get("/api/trending").catch(() => [])
-  me = await account
-  if (me.loggedIn) {
-    $("account").classList.add("signed-in")
-    $("account").textContent = me.username + " · Log out"
-    $("account").href = "/auth/logout"
-    if (me.isAdmin)
-      document.querySelector("nav").insertAdjacentHTML("beforeend", '<a href="/admin/">Admin</a>')
-  }
+  me = await window.accountReady
   if (page === "about") return
   if (exclusive) {
     if (!me.loggedIn) return gate("login")
@@ -789,8 +745,11 @@ function refresh() {
   }
   if (route === "browse") browse(parts)
   else if (route === "library") library()
-  else if (route === "requests") board()
-  else if (route === "showcase") showcase()
+  else if (route === "requests") {
+    if (parts[1] === "new") history.replaceState(history.state, "", "#requests")
+    board()
+    if (parts[1] === "new") requestForm()
+  } else if (route === "showcase") showcase()
   else if (route === "pack") detail(packs.find((p) => p.id === parts[1]))
   else home()
   const search = app.querySelector("input[type=search]")

@@ -66,6 +66,9 @@ export async function onRequestGet({ request, env }) {
   const payload = {
     id: user.id,
     username: user.username,
+    avatar: user.avatar
+      ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=128`
+      : `https://cdn.discordapp.com/embed/avatars/${Number(user.discriminator) ? Number(user.discriminator) % 5 : Number((BigInt(user.id) >> 22n) % 6n)}.png`,
     inServer,
     hasAccess,
     hasExclusive,

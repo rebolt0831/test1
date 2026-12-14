@@ -11,6 +11,7 @@ export async function onRequestGet({ request, env }) {
     ? {
         loggedIn: true,
         username: payload.username,
+        avatar: payload.avatar || null,
         inServer: !!payload.inServer,
         hasAccess: !!payload.hasAccess,
         hasExclusive: !!payload.hasExclusive,
@@ -19,6 +20,6 @@ export async function onRequestGet({ request, env }) {
     : { loggedIn: false };
 
   return new Response(JSON.stringify(body), {
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" },
   });
 }
