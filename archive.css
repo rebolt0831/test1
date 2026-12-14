@@ -143,7 +143,7 @@ footer {
   background:
     linear-gradient(90deg, #0a090be8, transparent 80%),
     linear-gradient(0deg, #1118, transparent),
-    url(images/banner.gif) center 43% / cover;
+    var(--banner, url(images/banner.gif)) center 43% / cover;
   border-radius: 15px;
   padding: clamp(24px, 4vw, 54px);
   color: white;
@@ -982,7 +982,7 @@ header {
   top: 12px;
   margin: 14px auto 26px;
   padding: 10px 16px 10px 26px;
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: 11px;
   background: color-mix(in srgb, var(--bg) 58%, transparent);
   -webkit-backdrop-filter: blur(22px) saturate(150%);
@@ -1295,8 +1295,7 @@ header .brand {
 .profile[open] summary::after {
   transform: translateY(2px) rotate(225deg);
 }
-.profile summary:hover,
-.profile[open] summary,
+
 .profile a:hover {
   background: var(--panel);
 }
@@ -1346,16 +1345,6 @@ header .brand {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  #app:not(:has(.hero, > p[role="status"]))::before {
-    content: "";
-    display: block;
-    border-radius: 14px;
-    height: clamp(90px, 12vw, 220px);
-    margin-bottom: clamp(18px, 2vw, 36px);
-    background:
-      linear-gradient(90deg, #0a090b66, transparent),
-      url(/images/banner.gif) center 40% / cover;
-  }
   @keyframes reveal {
     from {
       opacity: 0;
@@ -1416,5 +1405,114 @@ header .brand {
   .brand:active,
   .action:active {
     scale: 0.97;
+  }
+}
+
+.avatar:has(img) {
+  background: transparent;
+}
+.avatar img {
+  border: 0;
+  box-shadow: none;
+  outline: none;
+  border-radius: 50%;
+}
+.profile summary:hover,
+.profile[open] summary {
+  color: var(--gold);
+}
+.profile summary:focus:not(:focus-visible) {
+  outline: none;
+}
+main .hero {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  height: clamp(278px, 20vw, 390px);
+  padding: clamp(26px, 4vw, 90px);
+  margin: 0 0 clamp(22px, 2vw, 38px);
+}
+main .hero .label {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+main .hero h1,
+main .hero #archiveTitle {
+  font-size: clamp(40px, 5vw, 76px);
+  line-height: 1.06;
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  text-wrap: balance;
+}
+main .hero form {
+  margin-top: 22px;
+  width: 100%;
+  flex: none;
+}
+main .hero > * {
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  main .hero {
+    height: 230px;
+    padding: 20px;
+  }
+  main .hero h1,
+  main .hero #archiveTitle {
+    font-size: clamp(30px, 8vw, 42px);
+  }
+  main .hero form {
+    margin-top: 16px;
+  }
+  main .hero .label {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero > * {
+    animation: reveal 0.38s ease-out backwards;
+  }
+  .hero h1 {
+    animation-delay: 0.055s;
+  }
+  .hero form {
+    animation-delay: 0.1s;
+  }
+  .grid > .card,
+  .categories > a,
+  .community article,
+  #votes article,
+  .cat-card,
+  .pack-card,
+  #siteForm details[open] label,
+  .detail > div,
+  .about-copy > div {
+    animation: reveal 0.32s ease-out backwards;
+  }
+  :is(.grid, .community, .detail, .about-copy, .cat-list, .pack-list) > :nth-child(2) {
+    animation-delay: 0.035s;
+  }
+  :is(.grid, .community, .about-copy, .cat-list, .pack-list) > :nth-child(3) {
+    animation-delay: 0.07s;
+  }
+  .grid > :nth-child(n + 4):nth-child(-n + 6) {
+    animation-delay: 0.105s;
+  }
+  #app > .hero {
+    animation: fade 0.32s ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes like {
+    50% {
+      transform: scale(1.2);
+    }
+  }
+  .heart.saved svg {
+    animation: like 0.25s ease-out;
   }
 }

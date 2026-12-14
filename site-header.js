@@ -120,7 +120,7 @@
       const image = new Image()
       image.alt = ""
       image.onload = () => avatar.replaceChildren(image)
-      image.src = me.avatar
+      image.src = me.avatar.replace(/(\/a_[a-f0-9]+)\.png/i, "$1.gif")
     }
     $("account").replaceWith(profile)
     document.addEventListener("click", (event) => {

@@ -49,12 +49,18 @@ export async function onRequest({ request, env }) {
   if (!(await isLiveAdmin(user, env))) return fail("Team only", 403)
   if (body.action === "remove" && item) items.splice(items.indexOf(item), 1)
   else if (body.action === "promote" && item?.type === "request") item.type = "soon"
-  else if (body.action === "add") {
+  else if (body.action === "add" || body.action === "update") {
+    const editing = body.action === "update"
+    if (editing && (!item || item.type !== body.type)) return fail("Entry changed. Reload to try again.")
     const clean = (k) =>
       String(body[k] || "")
         .trim()
         .slice(0, 120)
-    const entry = { id: crypto.randomUUID(), title: clean("title"), type: clean("type") }
+    const entry = {
+      id: editing ? item.id : crypto.randomUUID(),
+      title: clean("title"),
+      type: clean("type"),
+    }
     if (!entry.title || !["soon", "request", "edit"].includes(entry.type))
       return fail("Choose a type and title")
     if (entry.type === "edit") {
@@ -64,12 +70,18 @@ export async function onRequest({ request, env }) {
       if (!entry.credit || !entry.pack || !body.permission || !/^https:\/\//i.test(entry.url))
         return fail("Credit, permission, pack and HTTPS link required")
     }
-    if (items.length >= 100) return fail("Remove an older entry first")
-    items.unshift(entry)
+    if (!editing && items.length >= 100) return fail("Remove an older entry first")
+    if (editing) Object.assign(item, entry)
+    else items.unshift(entry)
   } else return fail("Entry unavailable")
   await kv.put(key, JSON.stringify(items))
   return reply({
     ok: true,
-    entry: body.action === "add" ? { ...items[0], mine: false, votes: 0 } : null,
+    entry:
+      body.action === "add"
+        ? { ...items[0], mine: false, votes: 0 }
+        : body.action === "update"
+          ? item
+          : null,
   })
 }

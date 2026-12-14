@@ -41,32 +41,9 @@ function track(type, pack = "") {
     () => {},
   )
 }
-function persist() {
-  const ids = (items) => [...items].map((i) => packs[i].id)
-  try {
-    localStorage.setItem(
-      libraryKey,
-      JSON.stringify({
-        fav: ids(fav),
-        history: ids(historyList),
-        following: [...following].map((i) => groups[i]),
-        collections: collections.map((c) => ({ name: c.name, ids: ids(c.ids) })),
-      }),
-    )
-  } catch {
-    say("Browser storage unavailable. Changes will last this visit only.")
-  }
-}
-function restore() {
-  try {
-    const data = JSON.parse(localStorage.getItem(libraryKey) || "{}")
-    const indices = (items) =>
-      (items || []).map((id) => packs.findIndex((p) => p.id === id)).filter((i) => i >= 0)
-    fav = new Set(indices(data.fav))
-    historyList = indices(data.history)
-    collections = (data.collections || []).map((c) => ({ name: c.name, ids: new Set(indices(c.ids)) }))
-    following = new Set((data.following || []).map((g) => groups.indexOf(g)).filter((i) => i >= 0))
-  } catch {}
+let catalogue, catalogueVersion
+function hero(title, label = copy.eyebrow, id = "") {
+  return `<div class="hero intro"><div class="label">${esc(label)}</div><h1 id="${id}">${esc(title)}</h1></div>`
 }
 function formatTitle(imgPath) {
   let name = imgPath
@@ -190,6 +167,9 @@ function categoryData() {
 }
 
 function buildCatalogue(data) {
+  catalogue = data
+  catalogueVersion = data.version
+
   categories = data.categories || []
   packs = data.packs || []
   const cats = categoryData()
@@ -251,7 +231,6 @@ function buildCatalogue(data) {
         : "#browse/Newest/" + cat
     history.replaceState(null, "", location.pathname + (location.hash || hash))
   }
-  restore()
 }
 async function boot() {
   track("visit")
@@ -262,6 +241,7 @@ async function boot() {
   }
   const weekly = page !== "archive" ? [] : get("/api/trending").catch(() => [])
   me = await window.accountReady
+  await contentReady
   if (page === "about") return
   if (exclusive) {
     if (!me.loggedIn) return gate("login")
@@ -269,6 +249,7 @@ async function boot() {
       const res = await fetch("/api/exclusive-packs")
       if (!res.ok) return gate(res.status === 401 ? "login" : res.status === 403 ? "role" : "error")
       buildCatalogue(await res.json())
+      await loadLibrary()
       ready = true
       refresh()
     } catch {
@@ -279,6 +260,7 @@ async function boot() {
   try {
     const data = await get("/api/packs").catch(async () => ({ packs: await get("/packs.json") }))
     buildCatalogue(data)
+    await loadLibrary()
     ready = true
     refresh()
   } catch {
@@ -299,7 +281,7 @@ async function boot() {
     }
   }
   if (trending.length && $("weekly"))
-    $("weekly").outerHTML = section("Trending this week", trending, "Trending")
+    $("weekly").outerHTML = section(esc(copy.trending), trending, "Trending")
 }
 function say(s) {
   $("toast").textContent = s
@@ -320,6 +302,8 @@ function heart(i) {
     fav.has(i) +
     '" class="heart ' +
     (fav.has(i) ? "saved" : "") +
+    '" data-favourite="' +
+    i +
     '" onclick="toggleFav(' +
     i +
     ')">' +
@@ -330,7 +314,13 @@ function heart(i) {
 function toggleFav(i) {
   fav.has(i) ? fav.delete(i) : fav.add(i)
   persist()
-  refresh()
+  if (location.hash === "#library") library()
+  else
+    document.querySelectorAll('[data-favourite="' + i + '"]').forEach((button) => {
+      button.setAttribute("aria-pressed", String(fav.has(i)))
+      button.classList.toggle("saved", fav.has(i))
+      button.querySelector("svg").setAttribute("fill", fav.has(i) ? "currentColor" : "none")
+    })
   say(fav.has(i) ? "Saved to favourites" : "Removed from favourites")
 }
 const uploadDate = new Intl.DateTimeFormat("en-GB", {
@@ -396,48 +386,61 @@ function gate(mode) {
     mode === "login"
       ? "Sign in with Discord to verify your booster status."
       : mode === "role"
-        ? "Only active server boosters can enter. If you just boosted the server, refresh this page."
+        ? copy.boosterInfo
         : "We couldn’t check your access. Please try again."
-  app.innerHTML = `<div class="hero intro"><div class="label">sceneagb / boosters only</div><h1>Exclusive scenepacks</h1></div>
-  <section class="gate"><h2>Booster access</h2><p>${message}</p><div class="row">
+  app.innerHTML = `${hero(copy.exclusiveTitle, copy.exclusiveLabel)}
+  <section class="gate"><h2>${esc(copy.boosterTitle)}</h2><p>${esc(message)}</p><div class="row">
   ${mode === "login" ? '<a class="action primary" href="/auth/login?redirect=/exclusive/">Verify with Discord →</a>' : '<button class="primary" onclick="location.reload()">Refresh</button>'}
-  <a class="action" href="https://discord.gg/HdQSnmwqVz" target="_blank" rel="noopener">Join Discord ↗</a></div></section>`
+  <a class="action" href="${esc(copy.discordUrl)}" target="_blank" rel="noopener">Join Discord ↗</a></div></section>`
 }
 function home() {
   app.innerHTML =
-    `<div class="hero"><div class="label">sceneagb / ariana grande</div><h1>Scenepack archive</h1><form onsubmit="event.preventDefault();location.hash='browse/Newest//'+encodeURIComponent(this.q.value)"><input name="q" type="search" aria-label="Search archive" placeholder="Search scenepacks, shows, tours…"><button aria-label="Search">→</button></form></div>` +
+    `<div class="hero"><div class="label">${esc(copy.eyebrow)}</div><h1>${esc(copy.homeTitle)}</h1><form onsubmit="event.preventDefault();location.hash='browse/Newest//'+encodeURIComponent(this.q.value)"><input name="q" type="search" aria-label="Search archive" placeholder="Search scenepacks, shows, tours…"><button aria-label="Search">→</button></form></div>` +
     (exclusive
       ? '<div class="tools"><a class="plain" href="#library">My exclusive library →</a></div>'
       : "") +
-    section("Recently added", packs, "Newest") +
-    (trending.length ? section("Trending this week", trending, "Trending") : '<div id="weekly"></div>') +
-    '<section><div class="split"><h2>Browse by category</h2><a class="plain" href="#browse">All packs →</a></div><div class="grid categories">' +
-    groups
-      .map((g, i) => {
-        let a = packs.filter((p) => p.cats.includes(g))
-        return (
-          '<a href="#browse/Newest/' +
-          i +
-          '"><div class="art"><img alt="" loading="lazy" src="' +
-          covers[i] +
-          '"></div><span class="title">' +
-          esc(g) +
-          "</span><small>" +
-          a.length +
-          " pack" +
-          (a.length === 1 ? "" : "s") +
-          "</small></a>"
-        )
-      })
-      .join("") +
-    "</div></section>" +
-    section("Recently updated", updated, "Updated")
+    (exclusive
+      ? section(esc(copy.recent), packs, "Newest")
+      : copy.showRecent === "Hide"
+        ? ""
+        : section(esc(copy.recent), packs, "Newest")) +
+    (copy.showTrending === "Hide"
+      ? ""
+      : trending.length
+        ? section(esc(copy.trending), trending, "Trending")
+        : '<div id="weekly"></div>') +
+    (!exclusive && copy.showCategories === "Hide"
+      ? ""
+      : '<section><div class="split"><h2>' +
+        esc(copy.categoriesTitle) +
+        '</h2><a class="plain" href="#browse">All packs →</a></div><div class="grid categories">' +
+        groups
+          .map((g, i) => {
+            let a = packs.filter((p) => p.cats.includes(g))
+            return (
+              '<a href="#browse/Newest/' +
+              i +
+              '"><div class="art"><img alt="" loading="lazy" src="' +
+              covers[i] +
+              '"></div><span class="title">' +
+              esc(g) +
+              "</span><small>" +
+              a.length +
+              " pack" +
+              (a.length === 1 ? "" : "s") +
+              "</small></a>"
+            )
+          })
+          .join("") +
+        "</div></section>") +
+    (!exclusive && copy.showUpdated === "Hide"
+      ? ""
+      : section(esc(copy.updatedTitle), updated, "Updated"))
   if (exclusive) {
-    app.querySelector("h1").textContent = "Exclusive scenepacks"
-    app.querySelector(".hero .label").textContent = "sceneagb / booster access"
+    app.querySelector("h1").textContent = copy.exclusiveTitle
+    app.querySelector(".hero .label").textContent = copy.exclusiveLabel
     if (!packs.length)
-      app.innerHTML =
-        '<div class="hero intro"><h1>Exclusive scenepacks</h1></div><p>No exclusive packs yet.</p>'
+      app.innerHTML = hero(copy.exclusiveTitle, copy.exclusiveLabel) + "<p>No exclusive packs yet.</p>"
   }
 }
 function options(arr, v) {
@@ -452,7 +455,8 @@ function browse(parts) {
   if (/^4\s*k$/i.test(r)) r = "4K"
   const years = [...new Set(packs.flatMap((p) => p.years))].sort().reverse()
   app.innerHTML =
-    '<div id="returnLink"></div><h1 id="archiveTitle">Browse scenepacks</h1><div class="tools" id="filters"><input id="query" aria-label="Search" type="search" placeholder="Search the archive" value="' +
+    hero(copy.browseTitle, copy.eyebrow, "archiveTitle") +
+    '<div id="returnLink"></div><div class="tools" id="filters"><input id="query" aria-label="Search" type="search" placeholder="Search the archive" value="' +
     esc(q || "") +
     '"><button id="filterToggle" aria-expanded="false" aria-controls="filterOptions">Filters</button><div id="filterOptions" hidden>' +
     [
@@ -526,7 +530,7 @@ function filter(event) {
     input.dataset.category = c
     startSearchTypewriter(input, idx < 0 ? packs : packs.filter((p) => p.cats.includes(c)))
   }
-  $("archiveTitle").textContent = idx < 0 ? "Browse scenepacks" : c
+  $("archiveTitle").textContent = idx < 0 ? copy.browseTitle : c
   $("returnLink").innerHTML =
     idx < 0
       ? ""
@@ -589,7 +593,7 @@ function follow(i) {
 }
 function detail(p) {
   if (!p) {
-    app.innerHTML = '<p>Scenepack unavailable. <a href="#browse">Browse scenepacks →</a></p>'
+    app.innerHTML = hero("Scenepack unavailable") + '<p> <a href="#browse">Browse scenepacks →</a></p>'
     return
   }
   document.title = p.title + " — sceneagb"
@@ -605,7 +609,11 @@ function detail(p) {
     ? '<button class="plain" onclick="history.back()">&#8592; Back to ' + esc(source) + "</button>"
     : '<a href="#home" class="plain">&#8592; Back to home</a>'
   app.innerHTML =
+    hero(p.title, copy.packLabel + " / " + activeCat) +
+    '<div class="split">' +
     back +
+    (me.isAdmin ? '<button onclick="editPack()">⚙ Edit scenepack</button>' : "") +
+    "</div>" +
     '<div class="detail"><div><div class="card"><img alt="' +
     esc(p.title) +
     '" src="' +
@@ -618,9 +626,7 @@ function detail(p) {
     esc(activeCat) +
     " · " +
     (p.folder ? "MEGA folder" : "Single video") +
-    "</span><h1>" +
-    esc(p.title) +
-    "</h1>" +
+    "</span>" +
     '<div class="tagList">' +
     p.tags
       .map(
@@ -640,9 +646,9 @@ function detail(p) {
           : "",
       )
       .join("") +
-    `<div class="tools"><button class="primary" onclick="download()">${p.folder ? "Open folder" : "Download"} on MEGA ↗</button><button onclick="collect()">+ Collection</button><button onclick="copyText(location.href)">Share</button></div><div class="row">Credit is required <button class="credit" title="Copy @sceneagb" onclick="copyText('@sceneagb')">@sceneagb</button></div><div class="tools"><button onclick="report()">${reports.has(i) ? "Reported" : "Report broken link"}</button></div><small>Opens MEGA in a new tab</small></div></div>` +
+    `<div class="tools"><button class="primary" onclick="download()">${p.folder ? "Open folder" : "Download"} on MEGA ↗</button><button onclick="collect()">+ Collection</button><button onclick="copyText(location.href)">Share</button></div><div class="row">Credit is required <button class="credit" title="Copy credit" onclick="copyText(copy.credit)">${esc(copy.credit)}</button></div><div class="tools"><button onclick="report()">${reports.has(i) ? "Reported" : "Report broken link"}</button></div><small>Opens MEGA in a new tab</small></div></div>` +
     section(
-      "More from " + esc(activeCat),
+      esc(copy.related + " " + activeCat),
       packs.filter((a) => a.cats.includes(activeCat) && a !== p),
     )
 }
@@ -679,11 +685,19 @@ function collect() {
           "</button></p>",
       )
       .join("") +
-      '<form onsubmit="event.preventDefault();createCollection(this.n.value)"><input required name="n" placeholder="New collection name"><p><button class="primary">Create and add</button></p></form>',
+      '<form onsubmit="event.preventDefault();createCollection(this.n.value)"><input required name="n" maxlength="150" oninput="this.setCustomValidity(&quot;&quot;)" placeholder="New collection name"><p><button class="primary">Create and add</button></p></form>',
   )
 }
 function createCollection(name) {
   if (!name.trim()) return
+  name = name.trim()
+  if (name.length > 150 || collections.length >= 200 || collections.some((c) => c.name === name)) {
+    $("modal")
+      .querySelector("input")
+      .setCustomValidity("Choose a unique name up to 150 characters. Maximum 200 collections.")
+    $("modal").querySelector("input").reportValidity()
+    return
+  }
   collections.push({ name, ids: new Set() })
   addTo(collections.length - 1)
 }
@@ -698,8 +712,19 @@ function addTo(i) {
 }
 function library() {
   app.innerHTML =
-    '<h1>My library</h1><p class="muted">Saved on this browser</p><button class="plain" onclick="historyList=[];persist();library()">Clear download history</button>' +
-    [["Favourites", fav], ...collections.map((a) => [a.name, a.ids]), ["Download history", historyList]]
+    hero(copy.libraryTitle) +
+    '<p id="syncStatus" class="muted" role="status">' +
+    esc(syncText) +
+    "</p>" +
+    (cloud && localData(libraryKey)
+      ? '<button onclick="importLibrary()">Import this browser’s library</button> '
+      : "") +
+    '<button class="plain" onclick="historyList=[];persist();library()">Clear download history</button>' +
+    [
+      [copy.favourites, fav],
+      ...collections.map((a) => [a.name, a.ids]),
+      [copy.historyTitle, historyList],
+    ]
       .map(
         ([name, ids]) =>
           '<section><div class="split"><h2>' +
@@ -711,7 +736,9 @@ function library() {
           "</section>",
       )
       .join("") +
-    '<h2>Following</h2><div class="tools">' +
+    "<h2>" +
+    esc(copy.followingTitle) +
+    '</h2><div class="tools">' +
     ([...following]
       .map((i) => '<a href="#browse/Newest/' + i + '">' + esc(groups[i]) + "</a>")
       .join("") || "Choose a category in Browse to follow it.") +
@@ -819,4 +846,55 @@ window.onhashchange = () => {
   modal.close()
   refresh()
   scrollTo(0, history.state?.offset || 0)
+}
+
+function editPack() {
+  if (!me.isAdmin) return
+  const pack = packs[current]
+  const original = catalogue.packs[pack.index]
+  const inputs = [
+    ["title", "Title", 120],
+    ["link", "Download link", 500],
+    ["size", "Storage size", 20],
+    ["res", "Resolution", 20],
+    ["tags", "Tags (comma separated)", 420],
+  ]
+  popup(
+    "Edit scenepack",
+    `<form class="entry" id="packEditor">${inputs.map(([key, label, max]) => `<label>${label}<input name="${key}" maxlength="${max}" ${key === "link" ? 'type="url" required' : key === "title" ? "required" : ""} value="${esc(key === "tags" ? (original.tags || []).join(", ") : key === "title" ? pack.title : original[key] || "")}"></label>`).join("")}<p role="status"></p><button class="primary">Save changes</button></form>`,
+  )
+  $("packEditor").onsubmit = async (event) => {
+    event.preventDefault()
+    const form = event.target,
+      button = form.querySelector("button")
+    button.disabled = true
+    try {
+      const edit = { id: pack.id, exclusive, ...Object.fromEntries(new FormData(form)) }
+      const response = await fetch("/api/admin/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ edit, baseVersion: catalogueVersion }),
+      })
+      const result = await response.json()
+      if (!response.ok)
+        throw Error(
+          response.status === 409
+            ? "The catalogue changed. Reload before editing."
+            : result.error || "Could not save",
+        )
+      const saved = snapshot(),
+        ranking = trending.map((p) => p.id)
+      catalogue.packs[pack.index] = result.pack
+      catalogue.version = result.version
+      buildCatalogue(catalogue)
+      restore(saved)
+      trending = ranking.map((id) => packs.find((p) => p.id === id)).filter(Boolean)
+      if (form.isConnected) modal.close()
+      refresh()
+      say("Scenepack updated")
+    } catch (error) {
+      form.querySelector("p").textContent = error.message
+      button.disabled = false
+    }
+  }
 }

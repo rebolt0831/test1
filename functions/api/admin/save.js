@@ -53,6 +53,25 @@ export async function onRequestPost({ request, env }) {
     }), { status: 409, headers: { "Content-Type": "application/json" } });
   }
 
+  if (body.edit) {
+    const respond = (error, status = 400) => Response.json({error}, {status});
+    if (request.headers.get("Origin") !== new URL(request.url).origin) return respond("Invalid origin",403);
+    const {id, title, size, link, exclusive, res, tags} = body.edit;
+    if (![title,size,link,res,tags].every(x => typeof x === "string") ||
+        !title.trim() || !/^https:\/\//i.test(link) || title.length>120 || link.length>500 ||
+        size.length>20 || res.length>20) return respond("Check the title and HTTPS download link");
+    const key = exclusive ? "exclusive-packs" : "packs";
+    const list = await env.SCENEAGB_KV.get(key,"json");
+    const pack = list?.find(p => p.id === id);
+    if (!pack) return respond("Pack unavailable. Reload and try again.",404);
+    const labels = tags.split(",").map(t=>t.trim()).filter(Boolean);
+    if (labels.length>10 || labels.some(t=>t.length>40)) return respond("Use up to 10 tags of 40 characters each");
+    Object.assign(pack,{title:title.trim(),size,link,res,tags:labels,updated:Date.now()});
+    await env.SCENEAGB_KV.put(key,JSON.stringify(list));
+    await env.SCENEAGB_KV.put("site-version",String(currentVersion+1));
+    return Response.json({pack,version:currentVersion+1});
+  }
+
   if (!packs || !categories) {
     return new Response(JSON.stringify({ error: "packs and categories must be arrays" }), {
       status: 400,

@@ -12,7 +12,7 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
 <link rel="stylesheet" href="/archive.css">
 <style>
@@ -171,7 +171,7 @@ a{color:inherit;}
   font-family:'JetBrains Mono',monospace;
   font-size:12px;
   letter-spacing:2.5px;
-  text-transform:uppercase;
+  text-transform:none;
   color:var(--text-muted);
 }
 
@@ -200,8 +200,8 @@ a{color:inherit;}
   text-align:center;
 }
 
-.stat-num{font-family:'Bebas Neue',sans-serif;font-size:34px;line-height:1;}
-.stat-label{font-size:11px;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;margin-top:6px;}
+.stat-num{font-family:'Generic Typic',sans-serif;font-size:34px;line-height:1;}
+.stat-label{font-size:11px;color:var(--text-muted);letter-spacing:1px;text-transform:none;margin-top:6px;}
 
 .board{width:100%;border-collapse:collapse;font-size:13px;}
 .board th{
@@ -209,7 +209,7 @@ a{color:inherit;}
   font-family:'JetBrains Mono',monospace;
   font-size:10.5px;
   letter-spacing:1.5px;
-  text-transform:uppercase;
+  text-transform:none;
   color:var(--text-muted);
   padding:8px 10px;
   border-bottom:1px solid var(--line);
@@ -249,7 +249,7 @@ a{color:inherit;}
   font-family:'JetBrains Mono',monospace;
   font-size:12px;
   letter-spacing:2.5px;
-  text-transform:uppercase;
+  text-transform:none;
   color:var(--text-muted);
   margin:34px 0 14px;
 }
@@ -266,7 +266,7 @@ a{color:inherit;}
   text-align:center;
 }
 
-.gate h2{font-family:'Bebas Neue',sans-serif;font-size:30px;letter-spacing:1px;margin:0 0 10px;}
+.gate h2{font-family:'Generic Typic',sans-serif;font-size:30px;letter-spacing:1px;margin:0 0 10px;}
 .gate p{color:var(--text-muted);font-size:14px;line-height:1.7;margin:0 0 26px;}
 
 .discord-btn{
@@ -364,7 +364,7 @@ input::placeholder{color:var(--text-muted);}
   font-family:'JetBrains Mono',monospace;
   font-size:10px;
   letter-spacing:1.5px;
-  text-transform:uppercase;
+  text-transform:none;
   color:var(--text-muted);
   margin-bottom:5px;
 }
@@ -413,13 +413,47 @@ input::placeholder{color:var(--text-muted);}
   .pack-fields{grid-template-columns:1fr;}
 }
 
+
+body[data-page="admin"]{--surface:var(--panel);--text:var(--ink);--text-muted:var(--soft);--accent:var(--gold);--surface-2:var(--bg)}
+.wrap{width:min(92%,2100px);max-width:none;padding:0 0 120px}
+.tabs{flex-wrap:wrap;margin:0 0 22px;gap:10px}
+.tab,.manage-btn,.section-title,.stats-title{font:400 18px "Generic Typic",sans-serif;letter-spacing:0}
+.tab{background:var(--panel);border-radius:10px;padding:12px 18px}
+.tab.active,.btn-primary{color:var(--bg);background:var(--gold)}
+.section-title,.stats-title{font-size:30px;color:var(--ink)}
+#findPack{width:100%;padding:15px 18px;border-radius:10px}
+#matches:not(:empty){margin:15px 0}
+.cat-list,.pack-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,590px),1fr));gap:18px}
+.cat-card,.pack-card{padding:20px;background:var(--panel);border-radius:16px;grid-template-columns:86px minmax(0,1fr)}
+.cat-thumb,.pack-thumb{width:86px;height:86px;border-radius:12px}
+.cat-fields,.pack-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.cat-fields .full,.pack-fields .full,.pack-actions,.add-cat{flex-wrap:wrap;gap:8px}
+.field,.field>*{min-width:0}
+.field input,.field select,#siteForm input,#siteForm select,#siteForm textarea{background:var(--bg);color:var(--ink);border-radius:9px;padding:12px}
+.field label,#siteForm label{letter-spacing:0;font-size:12px;color:var(--soft)}
+#siteForm details{border-radius:12px;padding:18px;background:var(--panel);margin:12px 0}
+#siteForm summary{cursor:pointer;font:400 22px "Generic Typic",sans-serif}
+#siteForm label{display:grid;gap:8px;margin-top:16px}
+#siteForm textarea{min-height:96px}
+#siteForm>.row{position:sticky;top:92px;z-index:4;background:var(--bg);padding:14px 0}
+.savebar{background:var(--panel);border-top:1px solid var(--line)}
+@media(max-width:1190px){#siteForm>.row{top:128px}}
+@media(max-width:700px){
+ .cat-card,.pack-card,.cat-fields,.pack-fields{grid-template-columns:minmax(0,1fr)}
+ .tab{font-size:15px;padding:10px}
+ .tabs{gap:6px}
+ #siteForm>.row{top:65px}
+ .stat-cards{grid-template-columns:1fr}
+ .savebar{flex-wrap:wrap;padding:10px}
+}
 </style>
 
 </head>
 
 <body data-page="admin">
-<script src="/site-header.js"></script>
-<main><div class="hero intro"><h1>Admin</h1></div></main>
+<script src="/content.js"></script>
+    <script src="/site-header.js"></script>
+<main><div class="hero intro"><div class="label">sceneagb / team</div><h1>Admin</h1></div></main>
 <!-- gate -->
 <div class="gate" id="gate" style="display:none">
   <h2 id="gateTitle">Team login</h2>
@@ -436,7 +470,18 @@ input::placeholder{color:var(--text-muted);}
   <div class="tabs">
     <button class="tab active" id="tabMain">Main site</button>
     <button class="tab" id="tabExclusive">Exclusive</button>
+    <button class="tab" id="tabContent">Pages</button>
     <button class="tab" id="tabStats">Stats</button>
+  </div>
+  <div id="pagePanel" hidden>
+    <h2>Website content</h2>
+    <p class="muted">Edit the text and links below. Clear a field to restore its default. Use the catalogue tabs for pack details and category artwork.</p>
+    <div class="row"><a class="action" href="/#requests">Manage requests and coming soon ↗</a><a class="action" href="/#showcase">Manage showcase ↗</a></div>
+    <form id="siteForm"><div class="row"><button class="primary">Save page changes</button><output role="status"></output></div></form>
+  </div>
+  <div id="findPanel">
+   <input type="search" id="findPack" placeholder="Find a scenepack or category…" aria-label="Find a scenepack or category">
+   <div id="matches" class="row"></div>
   </div>
 
   <div class="stats-panel" id="statsPanel" style="display:none">
@@ -544,7 +589,44 @@ function imgSrc(path){
   return "../"+path
 }
 
+const pagePanel=document.getElementById("pagePanel"),findPanel=document.getElementById("findPanel")
+const findPack=document.getElementById("findPack"),matchesList=document.getElementById("matches")
+function panelMode(mode){
+  pagePanel.hidden=mode!=="pages"
+  findPanel.hidden=mode!=="catalogue"
+  savebar.style.display=findPanel.hidden?"none":"flex"
+  findPack.value=""
+  matchesList.replaceChildren()
+  document.getElementById("tabContent").classList.toggle("active",!pagePanel.hidden)
+}
+document.getElementById("tabContent").onclick=()=>{
+ panelMode("pages")
+ document.querySelectorAll(".tab:not(#tabContent)").forEach(el=>el.classList.remove("active"))
+ for(const el of [catView,packView,document.getElementById("statsPanel")])el.style.display="none"
+}
+findPack.oninput=()=>{
+ matchesList.replaceChildren()
+ const q=findPack.value.toLowerCase().trim()
+ if(!q)return
+ const hits=[...categories.filter(c=>c.name.toLowerCase().includes(q)),...packs.filter(p=>(p.title||p.img).toLowerCase().includes(q))]
+ for(const hit of hits.slice(0,12)){
+  const button=document.createElement("button")
+  button.textContent=hit.name||hit.title||hit.img
+  button.onclick=()=>{
+    const category=hit.name||hit.category
+    openCategory(categories.some(c=>c.name===category)?category:UNCAT)
+    if(!hit.name){
+      const input=packView.querySelector('[data-f="title"][data-i="'+packs.indexOf(hit)+'"]')
+      input?.scrollIntoView({block:"center"})
+      input?.focus({preventScroll:true})
+    }
+  }
+  matchesList.append(button)
+ }
+ if(!hits.length)matchesList.textContent="No matches"
+}
 function switchTab(tab){
+  panelMode("catalogue")
   document.getElementById("statsPanel").style.display="none"
   document.getElementById("tabStats").classList.remove("active")
   activeTab=tab
@@ -557,6 +639,7 @@ function switchTab(tab){
 }
 
 function showStatsTab(){
+  panelMode("stats")
   catView.style.display="none"
   packView.style.display="none"
   document.getElementById("tabMain").classList.remove("active")
@@ -1113,6 +1196,7 @@ async function init(){
 
   try{
     const res2=await fetch("/api/exclusive-packs")
+    if(!res2.ok)throw Error()
     if(res2.ok){
       const exData=await res2.json()
       const exPacks=Array.isArray(exData)?exData:(exData.packs||[])
@@ -1120,8 +1204,15 @@ async function init(){
       data.exclusive.packs.push(...exPacks.map(normPack))
       data.exclusive.categories.push(...exCats.map(normCat).filter(c=>c.name))
     }
-  }catch(e){}
+  }catch(e){
+    gate.style.display="block"
+    gateTitle.textContent="Could not load both catalogues"
+    gateText.textContent="Reload to try again before making changes."
+    return
+  }
 
+  await contentReady
+  contentEditor()
   takeSnapshot()
   panel.style.display="block"
   savebar.style.display="flex"

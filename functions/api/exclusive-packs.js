@@ -39,7 +39,7 @@ export async function onRequestGet({ request, env }) {
     }
   } catch (e) {}
 
-  return new Response(JSON.stringify({ packs, categories }), {
+  return new Response(JSON.stringify({ packs, categories, version: Number(await env.SCENEAGB_KV?.get('site-version'))||0 }), {
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }

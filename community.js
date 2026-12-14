@@ -33,7 +33,7 @@ async function loadBoard(edits) {
 function renderBoard(edits, message = "") {
   const controls = (i, request) =>
     me.isAdmin
-      ? `<div class="row">${request ? '<button onclick="manage(' + i + ',&quot;promote&quot;)">Move to coming soon</button>' : ""}<button class="plain" onclick="manage(${i},'remove')">Remove</button></div>`
+      ? `<div class="row">${request ? '<button onclick="manage(' + i + ',&quot;promote&quot;)">Move to coming soon</button>' : ""}<button onclick="editor(entries[${i}].type,${i})">Edit</button><button class="plain" onclick="manage(${i},'remove')">Remove</button></div>`
       : ""
   const add = (type) =>
     me.isAdmin
@@ -54,9 +54,11 @@ function renderBoard(edits, message = "") {
       })
       .join("") ||
     '<p class="muted">Nothing here yet.</p>'
-  app.innerHTML = edits
-    ? `<section><div class="split"><h1>Editor showcase</h1>${add("edit")}</div><p class="muted">Made with sceneagb packs and shared with permission.</p><div class="community">${rows("edit")}</div></section>`
-    : `<section><div class="split"><h2>Coming soon</h2>${add("soon")}</div><div class="community">${rows("soon")}</div></section><section><div class="split"><h2>Requests</h2><div class="row">${add("request")}<button class="primary" onclick="requestForm()">+ Request a pack</button></div></div><p class="muted">Vote for the packs you want next. Tap again to undo.</p><div id="votes">${rows("request")}</div></section>`
+  app.innerHTML =
+    hero(edits ? copy.showcaseTitle : copy.requestsTitle) +
+    (edits
+      ? `<section><div class="split">${add("edit")}</div><p class="muted">${esc(copy.showcaseInfo)}</p><div class="community">${rows("edit")}</div></section>`
+      : `<section><div class="split"><h2>${esc(copy.soonTitle)}</h2>${add("soon")}</div><div class="community">${rows("soon")}</div></section><section><div class="split"><h2>${esc(copy.voteTitle)}</h2><div class="row">${add("request")}<button class="primary" onclick="requestForm()">+ Request a pack</button></div></div><p class="muted">${esc(copy.voteInfo)}</p><div id="votes">${rows("request")}</div></section>`)
 }
 function verified() {
   if (me.hasAccess) return true
@@ -94,19 +96,31 @@ async function manage(i, action) {
     say("Could not save changes. Please retry.")
   }
 }
-function editor(type) {
+function editor(type, index) {
+  const previous = entries[index]
   popup(
-    "Publish entry",
-    `<form id="publish" class="entry"><label>Title<input name="title" required maxlength="120"></label>${type === "edit" ? `<label>Editor credit<input name="credit" required></label><label>Edit link<input name="url" type="url" required placeholder="https://"></label><label>Scenepack<select name="pack">${packs.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.title) + "</option>").join("")}</select></label><label><input type="checkbox" name="permission" required> I have permission to feature this edit with this credit.</label>` : ""}<p role="status"></p><button class="primary">Publish</button></form>`,
+    previous ? "Edit entry" : "Publish entry",
+    `<form id="publish" class="entry"><label>Title<input name="title" required maxlength="120"></label>${type === "edit" ? `<label>Editor credit<input name="credit" required></label><label>Edit link<input name="url" type="url" required placeholder="https://"></label><label>Scenepack<select name="pack">${packs.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.title) + "</option>").join("")}</select></label><label><input type="checkbox" name="permission" required> I have permission to feature this edit with this credit.</label>` : ""}<p role="status"></p><button class="primary">${previous ? "Save changes" : "Publish"}</button></form>`,
   )
+  if (previous)
+    for (const field of ["title", "credit", "url", "pack"]) {
+      const control = $("publish").elements.namedItem(field)
+      if (control) control.value = previous[field] || ""
+    }
   $("publish").onsubmit = async (e) => {
     e.preventDefault()
     const f = e.target,
-      data = { ...Object.fromEntries(new FormData(f)), action: "add", type }
+      data = {
+        ...Object.fromEntries(new FormData(f)),
+        action: previous ? "update" : "add",
+        id: previous?.id,
+        type,
+      }
     f.querySelector("button").disabled = true
     try {
       const result = await community(data)
-      entries.unshift(result.entry)
+      if (previous) Object.assign(previous, result.entry)
+      else entries.unshift(result.entry)
       modal.close()
       if (["#requests", "#showcase"].includes(location.hash)) renderBoard(location.hash === "#showcase")
     } catch (err) {

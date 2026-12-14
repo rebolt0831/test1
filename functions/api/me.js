@@ -10,6 +10,7 @@ export async function onRequestGet({ request, env }) {
   const body = payload
     ? {
         loggedIn: true,
+        id: payload.id,
         username: payload.username,
         avatar: payload.avatar || null,
         inServer: !!payload.inServer,
