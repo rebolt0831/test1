@@ -592,9 +592,16 @@ nav .on {
 .archiveSearch:focus-within {
   border-color: var(--gold);
 }
+.archiveSearch > svg {
+  flex: none;
+  margin-inline: 13px;
+  color: var(--soft);
+  pointer-events: none;
+}
 .archiveSearch button {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   position: relative;
   flex: none;
   width: 46px;
@@ -619,16 +626,10 @@ nav .on {
     500 16px/1.4 system-ui,
     sans-serif;
 }
-.archiveSearch kbd {
-  white-space: nowrap;
-  font-size: 11px;
-  border: 1px solid var(--line);
-  color: var(--soft);
-  padding: 4px 9px;
-  border-radius: 20px;
-}
-.archiveSearch span:not(:empty) {
+.archiveSearch button span {
   position: absolute;
+}
+.archiveSearch button span:not(:empty) {
   top: 1px;
   right: 1px;
   font-size: 10px;
@@ -639,8 +640,8 @@ nav .on {
   border-radius: 10px;
 }
 @media (max-width: 720px) {
-  .archiveSearch kbd {
-    display: none;
+  .archiveSearch > svg {
+    margin-inline: 11px;
   }
   .archiveSearch button {
     width: 42px;
@@ -671,7 +672,7 @@ nav .on {
   gap: 5px;
 }
 .megaAction small {
-  text-align: center;
+  text-align: left;
   font-size: 11px;
 }
 @media (max-width: 520px) {
@@ -823,8 +824,12 @@ footer {
 }
 .about-copy {
   display: grid;
+  text-align: center;
   grid-template-columns: repeat(3, 1fr);
   gap: clamp(24px, 4vw, 84px);
+}
+.about-copy p {
+  margin-inline: auto;
 }
 .about-copy p,
 .gate p {

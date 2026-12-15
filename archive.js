@@ -455,9 +455,8 @@ function icon(paths) {
 let openFilters = false
 function searchBar(query = "") {
   return `<form class="archiveSearch" role="search" onsubmit="event.preventDefault();searchArchive(false)">
- <button type="submit" aria-label="Search">${icon('<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>')}</button>
+ ${icon('<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>')}
  <input id="query" aria-label="Search scenepacks" type="search" placeholder="search scenepacks…" value="${esc(query)}">
- <kbd>Ctrl + K</kbd>
  <button type="button" id="filterToggle" aria-label="Filters" aria-expanded="false" onclick="searchArchive(true)">${icon('<path d="M3 6h7m4 0h7M3 12h2m4 0h12M3 18h11m4 0h3M12 4v4M7 10v4M16 16v4"/>')}<span></span></button>
  </form>`
 }
@@ -476,18 +475,6 @@ function searchArchive(options) {
     $("results").scrollIntoView({ block: "start" })
   }
 }
-document.addEventListener("keydown", (event) => {
-  if (
-    (event.ctrlKey || event.metaKey) &&
-    event.key.toLowerCase() === "k" &&
-    $("query") &&
-    !document.querySelector("dialog[open]")
-  ) {
-    event.preventDefault()
-    $("query").focus()
-    $("query").select()
-  }
-})
 function home() {
   app.innerHTML =
     hero(copy.homeTitle, copy.eyebrow, "homeTitle", searchBar()) +
