@@ -399,12 +399,6 @@ footer {
   nav a {
     font-size: 18px;
   }
-  .detail {
-    display: block;
-  }
-  .detail > div:first-child {
-    margin-bottom: 22px;
-  }
   .hero {
     background-position: 60% center;
   }
@@ -713,14 +707,6 @@ nav .on {
 .megaAction small {
   text-align: left;
   font-size: 11px;
-}
-@media (max-width: 520px) {
-  .megaAction {
-    width: 100%;
-  }
-  .packActions > button {
-    flex: 1;
-  }
 }
 .art {
   background: linear-gradient(120deg, var(--panel), var(--line));
@@ -1104,6 +1090,69 @@ body.light #theme .moon {
 }
 .detail .tools button {
   padding: 13px 16px;
+}
+@media (max-width: 720px) {
+  .detail {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    margin: 18px 0 36px;
+  }
+  .detail > div,
+  .detail .packActions {
+    display: contents;
+  }
+  .detail .card {
+    flex: 0 0 min(35%, 170px);
+    order: -5;
+  }
+  .detail .card img {
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+  .detail .packHeading {
+    flex: 1 1 0;
+    min-width: 0;
+    order: -5;
+    overflow-wrap: anywhere;
+  }
+  .packHeading .label {
+    font-size: 10px;
+    line-height: 1.5;
+    letter-spacing: 0.04em;
+  }
+  .detail .packHeading h1 {
+    margin: 6px 0 0;
+    font-size: clamp(19px, 5.3vw, 28px);
+    line-height: 1.14;
+  }
+  .detail .megaAction,
+  .detail .row,
+  .detail .tagList,
+  .detail .field,
+  .detail video,
+  .detail .tools:not(.packActions) {
+    flex-basis: 100%;
+  }
+  .detail .megaAction {
+    order: -4;
+    margin-top: 18px;
+  }
+  .detail .row {
+    order: -3;
+    gap: 6px;
+    margin: 6px 0 14px;
+  }
+  .detail .packActions > button {
+    order: -2;
+    flex: 1 1 0;
+  }
+  .detail video {
+    margin-top: 16px;
+  }
+  .detail .tagList {
+    margin: 18px 0 6px;
+  }
 }
 h1,
 h2,

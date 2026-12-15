@@ -714,13 +714,13 @@ function detail(p) {
     heart(scopedId(p.id)) +
     "</div>" +
     (p.video ? '<video controls muted playsinline src="' + esc(p.video) + '"></video>' : "") +
-    '</div><div><span class="label">' +
+    '</div><div><div class="packHeading"><span class="label">' +
     esc(activeCat) +
     " · " +
     (p.folder ? "MEGA folder" : "Single video") +
     "</span><h1>" +
     esc(p.title) +
-    "</h1>" +
+    "</h1></div>" +
     '<div class="tagList">' +
     p.tags
       .map(
