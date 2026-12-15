@@ -1578,10 +1578,12 @@ header .brand {
 }
 .profile a {
   position: absolute;
-  top: calc(100% + 12px);
+  top: calc(100% + 18px);
   right: 0;
-  padding: 14px 18px;
-  min-width: 150px;
+  width: 100%;
+  min-width: max-content;
+  padding: 14px 10px;
+  text-align: center;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--bg);
