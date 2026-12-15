@@ -350,11 +350,12 @@ function uploaded(value) {
   if (!value || !Number.isFinite(date.getTime())) return ""
   return `<time datetime="${date.toISOString()}">Uploaded ${uploadDate.format(date)}</time>`
 }
-function grid(list, mode = "", row = false) {
+function grid(list, mode = "", row = false, collection = null) {
   return (
     '<div class="grid">' +
     list
       .map((p, n) => {
+        const id = p.libraryId || scopedId(p.id)
         const badge =
           mode === "Trending"
             ? row && n >= trending.length
@@ -382,7 +383,8 @@ function grid(list, mode = "", row = false) {
           "</span>" +
           uploaded(p.added) +
           "</a>" +
-          heart(p.libraryId || scopedId(p.id)) +
+          heart(id) +
+          (collection ? `<button class="removePack" data-id="${esc(id)}" aria-label="Remove ${esc(p.title)} from ${esc(collection)}" onclick="removePack(this)">Remove</button>` : "") +
           "</article>"
         )
       })
@@ -819,6 +821,27 @@ function addTo(i) {
   modal.close()
   say((remove ? "Removed from " : "Saved to ") + c.name)
 }
+function removePack(button) {
+  const name = button.closest(".collection").dataset.name
+  const collection = collections.find((item) => item.name === name)
+  if (!collection?.ids.delete(button.dataset.id)) return
+  persist()
+  library()
+  say("Removed from " + name)
+}
+function confirmDeleteCollection(name) {
+  popup("Delete collection?", `
+    <p class="deletePrompt">Delete “${esc(name)}” from My library? Your favourites, other collections and download history will stay the same.</p>
+    <div class="row"><button onclick="modal.close()">Cancel</button>
+    <button class="primary" id="deleteCollection">Delete collection</button></div>`)
+  $("deleteCollection").onclick = () => {
+    collections = collections.filter((item) => item.name !== name)
+    modal.close()
+    persist()
+    library()
+    say("Collection deleted")
+  }
+}
 let exclusiveCards,
   loadingExclusive = false
 async function loadExclusiveCards() {
@@ -881,18 +904,19 @@ function library() {
     '<button class="plain" onclick="historyList=[];persist();library()">Clear download history</button>' +
     [
       [copy.favourites, fav],
-      ...collections.map((a) => [a.name, a.ids]),
+      ...collections.map((a) => [a.name, a.ids, true]),
       [copy.historyTitle, historyList],
     ]
-      .map(([name, ids]) => [name, [...ids].map((id) => cards.get(id)).filter(Boolean)])
-      .map(
-        ([name, ids]) =>
-          '<section><div class="split"><h2>' +
-          esc(name) +
-          "</h2></div>" +
-          (ids.length ? grid(ids) : '<a class="plain" href="#browse">Browse packs →</a>') +
-          "</section>",
-      )
+      .map(([name, ids, isCollection]) => {
+        const items = [...ids].map((id) => cards.get(id)).filter(Boolean)
+        const controls = isCollection
+          ? '<button onclick="confirmDeleteCollection(this.closest(\'.collection\').dataset.name)">Delete collection</button>'
+          : ""
+        return `<section${isCollection ? ` class="collection" data-name="${esc(name)}"` : ""}>
+          <div class="split"><h2>${esc(name)}</h2>${controls}</div>
+          ${items.length ? grid(items, "", false, isCollection ? name : null) : '<a class="plain" href="#browse">Browse packs →</a>'}
+        </section>`
+      })
       .join("") +
     "<h2>" +
     esc(copy.followingTitle) +

@@ -579,6 +579,7 @@ nav .on {
   border: 0;
 }
 .hero .archiveSearch {
+  --search-control: 46px;
   display: flex;
   align-items: center;
   max-width: 720px;
@@ -604,8 +605,8 @@ nav .on {
   justify-content: center;
   position: relative;
   flex: none;
-  width: 46px;
-  height: 46px;
+  width: var(--search-control);
+  height: var(--search-control);
   padding: 0;
   border: 0;
   background: transparent;
@@ -617,6 +618,7 @@ nav .on {
 }
 .archiveSearch #query {
   flex: 1;
+  min-height: var(--search-control);
   background: transparent;
   color: inherit;
   outline: none;
@@ -643,11 +645,8 @@ nav .on {
   .archiveSearch > svg {
     margin-inline: 11px;
   }
-  .archiveSearch button {
-    width: 42px;
-    height: 42px;
-  }
   .hero .archiveSearch {
+    --search-control: 42px;
     padding: 2px;
     border-radius: 12px;
   }
@@ -1227,6 +1226,26 @@ header .row {
   min-height: 0;
   text-wrap: pretty;
   margin: 10px 0 4px;
+}
+.collection .split h2 {
+  overflow-wrap: anywhere;
+}
+.collection .grid > .card {
+  display: flex;
+  flex-direction: column;
+}
+.collection .grid > .card > a {
+  height: auto;
+  flex: 1;
+}
+.collection .removePack {
+  align-self: flex-start;
+  margin-top: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+}
+#modal .deletePrompt {
+  overflow-wrap: anywhere;
 }
 .card time {
   color: var(--soft);

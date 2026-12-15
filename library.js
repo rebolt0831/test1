@@ -73,7 +73,7 @@ function mergeLibrary(base, local, remote) {
     fav: combine(base.fav, local.fav, remote.fav),
     history: combine(base.history, local.history, remote.history),
     following: combine(base.following, local.following, remote.following),
-    collections: [...new Set([...names(local), ...names(remote)])].map((name) => ({
+    collections: combine(names(base), names(local), names(remote)).map((name) => ({
       name,
       ids: combine(items(base, name), items(local, name), items(remote, name)),
     })),
