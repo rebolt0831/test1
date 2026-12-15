@@ -125,19 +125,25 @@ export async function check(env) {
   }
   const api = async (path, body) => {
     const res = await fetch("https://api.apify.com/v2/" + path, {
-      headers: { Authorization: "Bearer " + env.APIFY_TOKEN, "Content-Type": "application/json" },
+      headers: { Authorization: "Bearer " + env.APIFY_TOKEN.trim(), "Content-Type": "application/json" },
       method: body ? "POST" : "GET",
       body: body ? JSON.stringify(body) : undefined,
-      redirect: "error",
+      redirect: "manual",
     })
     if (!res.ok) throw new Error("HTTP " + res.status)
     return res.json()
   }
   try {
     const { data } = await api("users/me/limits")
-    const used = data.current.monthlyUsageUsd
-    const limit = data.limits.maxMonthlyUsageUsd
-    const { startAt, endAt } = data.monthlyUsageCycle
+    let used = data.current?.monthlyUsageUsd
+    const limit = data.limits?.maxMonthlyUsageUsd
+    let cycle = data.monthlyUsageCycle || data.usageCycle
+    if (!cycle || !Number.isFinite(used)) {
+      const monthly = (await api("users/me/usage/monthly")).data
+      cycle = monthly.usageCycle
+      used = monthly.totalUsageCreditsUsd
+    }
+    const { startAt, endAt } = cycle || {}
     if (!Number.isFinite(used) || used < 0) return finish("Paused - no valid usage figure",503)
     if (!Number.isFinite(limit) || limit <= 0) return finish("Paused - missing monthly limit",503)
     if (limit > 5) return finish("Paused - monthly limit exceeds free allowance",503)
@@ -152,7 +158,7 @@ export async function check(env) {
     if (Math.max(used, state.runs * perCheck) + perCheck > Math.min(4, limit - 1))
       return finish("Paused for the monthly credit reserve")
   } catch (error) {
-    const reason = /^HTTP \d{3}$/.test(error.message) ? error.message : "unexpected response"
+    const reason = /^HTTP \d{3}$/.test(error.message) ? error.message : error instanceof SyntaxError ? "invalid JSON" : "connection or token format error"
     return finish("Paused - Apify limits " + reason, 503)
   }
   state.runs++
