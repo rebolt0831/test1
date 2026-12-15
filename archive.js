@@ -42,8 +42,8 @@ function track(type, pack = "") {
   )
 }
 let catalogue, catalogueVersion
-function hero(title, label = copy.eyebrow, id = "") {
-  return `<div class="hero intro"><div class="label">${esc(label)}</div><h1 id="${id}">${esc(title)}</h1></div>`
+function hero(title, label = copy.eyebrow, id = "", body = "") {
+  return `<div class="hero intro"><div class="label">${esc(label)}</div><h1 id="${id}">${esc(title)}</h1>${body}</div>`
 }
 function formatTitle(imgPath) {
   let name = imgPath
@@ -447,11 +447,50 @@ function gate(mode) {
   app.innerHTML = `${hero(copy.exclusiveTitle, copy.exclusiveLabel)}
   <section class="gate"><h2>${esc(copy.boosterTitle)}</h2><p>${esc(message)}</p><div class="row">
   ${mode === "login" ? '<a class="action primary" href="/auth/login?redirect=/exclusive/">Verify with Discord →</a>' : '<button class="primary" onclick="location.reload()">Refresh</button>'}
-  <a class="action" href="${esc(copy.discordUrl)}" target="_blank" rel="noopener">Join Discord ↗</a></div></section>`
+  <a class="action joinDiscord" href="${esc(copy.discordUrl)}" target="_blank" rel="noopener">Join Discord ${window.discordIcon}</a></div></section>`
 }
+function icon(paths) {
+  return `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`
+}
+let openFilters = false
+function searchBar(query = "") {
+  return `<form class="archiveSearch" role="search" onsubmit="event.preventDefault();searchArchive(false)">
+ <button type="submit" aria-label="Search">${icon('<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>')}</button>
+ <input id="query" aria-label="Search scenepacks" type="search" placeholder="search scenepacks…" value="${esc(query)}">
+ <kbd>Ctrl + K</kbd>
+ <button type="button" id="filterToggle" aria-label="Filters" aria-expanded="false" onclick="searchArchive(true)">${icon('<path d="M3 6h7m4 0h7M3 12h2m4 0h12M3 18h11m4 0h3M12 4v4M7 10v4M16 16v4"/>')}<span></span></button>
+ </form>`
+}
+function searchArchive(options) {
+  const input = $("query")
+  if (!$("filters")) {
+    openFilters = options
+    location.hash = "browse/Newest//" + encodeURIComponent(input.value)
+  } else if (options) {
+    const panel = $("filterOptions")
+    panel.hidden = !panel.hidden
+    $("filterToggle").setAttribute("aria-expanded", String(!panel.hidden))
+  } else {
+    filter()
+    input.blur()
+    $("results").scrollIntoView({ block: "start" })
+  }
+}
+document.addEventListener("keydown", (event) => {
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    event.key.toLowerCase() === "k" &&
+    $("query") &&
+    !document.querySelector("dialog[open]")
+  ) {
+    event.preventDefault()
+    $("query").focus()
+    $("query").select()
+  }
+})
 function home() {
   app.innerHTML =
-    `<div class="hero"><div class="label">${esc(copy.eyebrow)}</div><h1>${esc(copy.homeTitle)}</h1><form onsubmit="event.preventDefault();location.hash='browse/Newest//'+encodeURIComponent(this.q.value)"><input name="q" type="search" aria-label="Search archive" placeholder="Search scenepacks, shows, tours…"><button aria-label="Search">→</button></form></div>` +
+    hero(copy.homeTitle, copy.eyebrow, "homeTitle", searchBar()) +
     (exclusive
       ? '<div class="tools"><a class="plain" href="#library">My exclusive library →</a></div>'
       : "") +
@@ -508,10 +547,8 @@ function browse(parts) {
   if (/^4\s*k$/i.test(r)) r = "4K"
   const years = [...new Set(packs.flatMap((p) => p.years))].sort().reverse()
   app.innerHTML =
-    hero(copy.browseTitle, copy.eyebrow, "archiveTitle") +
-    '<div id="returnLink"></div><div class="tools" id="filters"><input id="query" aria-label="Search" type="search" placeholder="Search the archive" value="' +
-    esc(q || "") +
-    '"><button id="filterToggle" aria-expanded="false" aria-controls="filterOptions">Filters</button><div id="filterOptions" hidden>' +
+    hero(copy.browseTitle, copy.eyebrow, "archiveTitle", searchBar(q)) +
+    '<div id="returnLink"></div><div class="tools" id="filters"><div id="filterOptions" hidden>' +
     [
       ["Category", ["All scenepacks", ...groups], groups[c]],
       ["Year", ["Year", ...years], y],
@@ -545,11 +582,12 @@ function browse(parts) {
       .join("") +
     '<button onclick="location.hash=\'browse\';browse([])">Clear</button></div></div><div id="selectedTag"></div><div id="results"></div>'
   $("filters").dataset.tag = tag || ""
-  $("filterToggle").onclick = () => {
-    const panel = $("filterOptions")
-    panel.hidden = !panel.hidden
-    $("filterToggle").setAttribute("aria-expanded", String(!panel.hidden))
+  $("filterToggle").setAttribute("aria-controls", "filterOptions")
+  if (openFilters) {
+    openFilters = false
+    searchArchive(true)
   }
+  $("query").oninput = filter
   $("filters").oninput = filter
   filter()
 }
@@ -569,7 +607,8 @@ function filter(event) {
   const count = [...$("filterOptions").querySelectorAll("select")].filter(
     (el) => el.selectedIndex > 0,
   ).length
-  $("filterToggle").textContent = count ? "Filters (" + count + ")" : "Filters"
+  $("filterToggle").querySelector("span").textContent = count || ""
+  $("filterToggle").setAttribute("aria-label", count ? "Filters (" + count + ")" : "Filters")
   $("selectedTag").innerHTML = tagged
     ? '<button class="tag" aria-label="Remove tag filter">' + esc(tag) + " ×</button>"
     : ""
@@ -700,7 +739,7 @@ function detail(p) {
           : "",
       )
       .join("") +
-    `<div class="tools"><button class="primary" onclick="download()">${p.folder ? "Open folder" : "Download"} on MEGA ↗</button><button onclick="collect()">+ Collection</button><button onclick="copyText(location.href)">Share</button></div><div class="row">Credit is required <button class="credit" title="Copy credit" onclick="copyText(copy.credit)">${esc(copy.credit)}</button></div><div class="tools"><button onclick="report()">${reports.has(i) ? "Reported" : "Report broken link"}</button></div><small>Opens MEGA in a new tab</small></div></div>` +
+    `<div class="tools packActions"><div class="megaAction"><button class="primary" onclick="download()">${p.folder ? "Open folder" : "Download"} on MEGA ${icon('<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>')}</button><small>Opens MEGA in a new tab</small></div><button onclick="collect()">+ Collection</button><button onclick="copyText(location.href)">Share</button></div><div class="row">Credit is required <button class="credit" title="Copy credit" onclick="copyText(copy.credit)">${esc(copy.credit)}</button></div><div class="tools"><button onclick="report(this)" ${reports.has(p.id) ? "disabled" : ""}>${reports.has(p.id) ? "Reported" : "Report broken link"}</button></div></div></div>` +
     section(
       esc(copy.related + " " + activeCat),
       packs.filter((a) => a.cats.includes(activeCat) && a !== p),
@@ -722,8 +761,26 @@ function download() {
   historyList = [current, ...historyList.filter((i) => i !== current)]
   persist()
 }
-function report() {
-  requestForm(true)
+async function report(button) {
+  if (!verified()) return
+  const id = packs[current].id
+  button.disabled = true
+  button.textContent = "Reporting…"
+  try {
+    const res = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, exclusive }),
+    })
+    if (!res.ok) throw Error()
+    reports.add(id)
+    button.textContent = "Reported"
+    say("Broken link reported")
+  } catch {
+    button.disabled = false
+    button.textContent = "Report broken link"
+    say("Could not send report. Please try again.")
+  }
 }
 function collect() {
   popup(

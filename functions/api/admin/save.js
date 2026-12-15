@@ -53,6 +53,21 @@ export async function onRequestPost({ request, env }) {
     }), { status: 409, headers: { "Content-Type": "application/json" } });
   }
 
+  if (body.repair) {
+    const { id, exclusive, link } = body.repair;
+    if (request.headers.get("Origin") !== new URL(request.url).origin) return Response.json({}, {status:403});
+    if (typeof link !== "string" || link.length > 500 || !/^https:\/\//i.test(link) || !URL.canParse(link))
+      return Response.json({error:"Enter a valid HTTPS link."}, {status:400});
+    const key = exclusive ? "exclusive-packs" : "packs";
+    const list = await env.SCENEAGB_KV.get(key, "json");
+    const pack = list?.find(p => String(p.id || p.img) === id);
+    if (!pack) return Response.json({error:"Pack unavailable"}, {status:404});
+    pack.link = link;
+    await env.SCENEAGB_KV.put(key, JSON.stringify(list));
+    await env.SCENEAGB_KV.put("site-version", String(currentVersion + 1));
+    return Response.json({ok:true, version:currentVersion+1});
+  }
+
   if (body.edit) {
     const respond = (error, status = 400) => Response.json({error}, {status});
     if (request.headers.get("Origin") !== new URL(request.url).origin) return respond("Invalid origin",403);

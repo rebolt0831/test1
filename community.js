@@ -129,15 +129,14 @@ function editor(type, index) {
     }
   }
 }
-function requestForm(report = false) {
+function requestForm() {
   if (!verified()) return
-  const pack = packs[current]
   popup(
-    report ? "Report broken link" : "Request a pack",
-    `<form id="ask" class="entry"><label>Title<input name="title" required maxlength="100" value="${report ? esc(("Broken link — " + pack.title).slice(0, 100)) : ""}"></label>
- <label>Description (optional)<textarea name="message" maxlength="500">${report ? esc(location.href) : ""}</textarea></label>
+    "Request a pack",
+    `<form id="ask" class="entry"><label>Title<input name="title" required maxlength="100"></label>
+ <label>Description (optional)<textarea name="message" maxlength="500"></textarea></label>
  <label>Pictures (optional)<input id="pictures" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple></label>
- <small>Up to three images, 5 MB each. Sent to the team on Discord for review.</small><div class="shots" id="shots"></div><p role="status"></p><button class="primary">Send ${report ? "report" : "request"}</button></form>`,
+ <small>Up to three images, 5 MB each. Sent to the team on Discord for review.</small><div class="shots" id="shots"></div><p role="status"></p><button class="primary">Send request</button></form>`,
   )
   const form = $("ask"),
     status = form.querySelector("p"),
@@ -186,9 +185,8 @@ function requestForm(report = false) {
     try {
       const res = await fetch("/api/request", { method: "POST", body: data })
       if (!res.ok) throw Error((await res.json()).error)
-      if (report) reports.add(pack.i)
       if (form.isConnected) modal.close()
-      say(report ? "Report sent" : "Request sent for review")
+      say("Request sent for review")
     } catch (err) {
       status.textContent = err.message
       button.disabled = false

@@ -446,6 +446,10 @@ body[data-page="admin"]{--surface:var(--panel);--text:var(--ink);--text-muted:va
  .stat-cards{grid-template-columns:1fr}
  .savebar{flex-wrap:wrap;padding:10px}
 }
+.reportedPack{display:grid;gap:14px;padding:20px;margin-bottom:16px;background:var(--panel);border-radius:14px}
+.reportedPack .title{margin:0;overflow-wrap:anywhere}
+.reportedPack input{display:block;margin-top:6px;width:100%;background:var(--bg)}
+.reportedPack output{color:var(--soft)}
 </style>
 
 </head>
@@ -471,7 +475,13 @@ body[data-page="admin"]{--surface:var(--panel);--text:var(--ink);--text-muted:va
     <button class="tab active" id="tabMain">Main site</button>
     <button class="tab" id="tabExclusive">Exclusive</button>
     <button class="tab" id="tabContent">Pages</button>
+    <button class="tab" id="tabReports">Broken links</button>
     <button class="tab" id="tabStats">Stats</button>
+  </div>
+  <div id="reportsPanel" hidden>
+    <div class="split"><h2>Broken links</h2><button type="button" id="reloadReports">Refresh</button></div>
+    <p id="reportStatus" role="status"></p>
+    <div id="reportList"></div>
   </div>
   <div id="pagePanel" hidden>
     <h2>Website content</h2>
@@ -591,7 +601,13 @@ function imgSrc(path){
 
 const pagePanel=document.getElementById("pagePanel"),findPanel=document.getElementById("findPanel")
 const findPack=document.getElementById("findPack"),matchesList=document.getElementById("matches")
+const reportsPanel=document.getElementById("reportsPanel")
+const tabReports=document.getElementById("tabReports")
+const reportList=document.getElementById("reportList")
+const reportStatus=document.getElementById("reportStatus")
 function panelMode(mode){
+  reportsPanel.hidden=mode!=="reports"
+  tabReports.classList.toggle("active",!reportsPanel.hidden)
   pagePanel.hidden=mode!=="pages"
   findPanel.hidden=mode!=="catalogue"
   savebar.style.display=findPanel.hidden?"none":"flex"
@@ -603,6 +619,73 @@ document.getElementById("tabContent").onclick=()=>{
  panelMode("pages")
  document.querySelectorAll(".tab:not(#tabContent)").forEach(el=>el.classList.remove("active"))
  for(const el of [catView,packView,document.getElementById("statsPanel")])el.style.display="none"
+}
+tabReports.onclick=()=>{
+  panelMode("reports")
+  document.querySelectorAll(".tab:not(#tabReports)").forEach(el=>el.classList.remove("active"))
+  for(const el of [catView,packView,document.getElementById("statsPanel")])el.style.display="none"
+  loadReports()
+}
+document.getElementById("reloadReports").onclick=loadReports
+async function loadReports(){
+  reportStatus.textContent="Loading reports…"
+  reportList.replaceChildren()
+  try{
+    const res=await fetch("/api/reports",{cache:"no-store"})
+    if(!res.ok)throw Error()
+    const reports=await res.json()
+    reportList.replaceChildren(...reports.map(reportCard))
+    reportStatus.textContent=reports.length?"":"No broken links reported."
+  }catch{reportStatus.textContent="Could not load reports. Try refreshing."}
+}
+function reportCard({id,exclusive,date}){
+  const scope=exclusive?"exclusive":"main"
+  const pack=data[scope].packs.find(p=>String(p.id)===id)||data[scope].packs.find(p=>p.img===id)
+  const card=document.createElement("form")
+  card.className="reportedPack"
+  card.innerHTML=`<small></small><a class="title" target="_blank" rel="noopener"></a>
+    <label>Download link<input required maxlength="500" type="url" name="link" placeholder="https://"></label>
+    <div class="row"><button class="primary">Save link and resolve</button>
+    <button type="button">Dismiss</button><output role="status"></output></div>`
+  card.querySelector("small").textContent=(exclusive?"Exclusive":"Main site")+" · Reported "+new Date(date).toLocaleString("en-GB")
+  const title=card.querySelector("a")
+  title.textContent=pack?.title||pack?.img||"Pack unavailable"
+  title.href=(exclusive?"/exclusive/":"/")+"#pack/"+encodeURIComponent(id)
+  const input=card.elements.namedItem("link")
+  input.value=pack?.link||""
+  const buttons=card.querySelectorAll("button")
+  if(!pack){card.querySelector("label").hidden=true;buttons[0].hidden=true}
+  const output=card.querySelector("output")
+  async function resolve(repair){
+    buttons.forEach(button=>button.disabled=true)
+    output.textContent="Saving…"
+    let saved=false
+    try{
+      if(repair){
+        const link=input.value.trim()
+        const version=loadedVersion
+        const res=await fetch("/api/admin/save",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({baseVersion:version,repair:{id,exclusive,link}})})
+        const result=await res.json()
+        if(!res.ok)throw Error(res.status===409?"Catalogue changed. Reload before editing.":result.error||"Link could not be saved.")
+        loadedVersion=result.version
+        pack.link=link
+        const baseline=orig[scope].packs.get(pack.id)
+        if(baseline)orig[scope].packs.set(pack.id,JSON.stringify({...JSON.parse(baseline),link}))
+        saved=true
+      }
+      const res=await fetch("/api/reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,exclusive,resolve:true})})
+      if(!res.ok)throw Error("Could not dismiss report.")
+      card.remove()
+      reportStatus.textContent=repair?"Link updated and report resolved.":"Report dismissed."
+    }catch(error){
+      output.textContent=saved?"Link saved. Dismiss this report to finish.":error.message
+      buttons.forEach(button=>button.disabled=false)
+    }
+  }
+  card.onsubmit=event=>{event.preventDefault();resolve(true)}
+  buttons[1].onclick=()=>resolve(false)
+  return card
 }
 findPack.oninput=()=>{
  matchesList.replaceChildren()
