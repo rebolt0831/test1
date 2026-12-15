@@ -1,6 +1,5 @@
 const page = document.body.dataset.page || "archive"
 const exclusive = page === "exclusive"
-const libraryKey = exclusive ? "sceneagb-exclusive-library" : "sceneagb-library"
 let ready = false
 const fields = [
   "Resolution",
@@ -233,6 +232,10 @@ function buildCatalogue(data) {
   }
 }
 async function boot() {
+  if (exclusive && location.hash === "#library") {
+    location.replace("/#library")
+    return
+  }
   track("visit")
   const get = async (path) => {
     const r = await fetch(path)
@@ -317,10 +320,8 @@ function heart(i) {
     '" class="heart ' +
     (fav.has(i) ? "saved" : "") +
     '" data-favourite="' +
-    i +
-    '" onclick="toggleFav(' +
-    i +
-    ')">' +
+    esc(i) +
+    '" onclick="toggleFav(this.dataset.favourite)">' +
     `<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="${fav.has(i) ? "currentColor" : "none"}"><path d="M12 6C8 1 2 4 2 9c0 4.2 4.7 8.2 8.2 10.6 1.2.8 2.4.8 3.6 0C17.3 17.2 22 13.2 22 9c0-5-6-8-10-3Z"/></svg>` +
     "</button>"
   )
@@ -330,7 +331,8 @@ function toggleFav(i) {
   persist()
   if (location.hash === "#library") library()
   else
-    document.querySelectorAll('[data-favourite="' + i + '"]').forEach((button) => {
+    document.querySelectorAll("[data-favourite]").forEach((button) => {
+      if (button.dataset.favourite !== i) return
       button.setAttribute("aria-pressed", String(fav.has(i)))
       button.classList.toggle("saved", fav.has(i))
       button.querySelector("svg").setAttribute("fill", fav.has(i) ? "currentColor" : "none")
@@ -366,8 +368,11 @@ function grid(list, mode = "", row = false) {
                   ? "4K"
                   : ""
         return (
-          '<article class="card"><a href="#pack/' +
+          '<article class="card"><a href="' +
+          (p.libraryId?.startsWith("x:") ? "/exclusive/" : "") +
+          "#pack/" +
           encodeURIComponent(p.id) +
+          (p.libraryId?.startsWith("x:") ? "/library" : "") +
           '"><div class="art"><img loading="lazy" alt="" src="' +
           p.img +
           '"></div>' +
@@ -377,7 +382,7 @@ function grid(list, mode = "", row = false) {
           "</span>" +
           uploaded(p.added) +
           "</a>" +
-          heart(p.i) +
+          heart(p.libraryId || scopedId(p.id)) +
           "</article>"
         )
       })
@@ -453,11 +458,11 @@ function icon(paths) {
   return `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`
 }
 let openFilters = false
-function searchBar(query = "") {
+function searchBar(query = "", showFilters = true) {
   return `<form class="archiveSearch" role="search" onsubmit="event.preventDefault();searchArchive(false)">
  ${icon('<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>')}
  <input id="query" aria-label="Search scenepacks" type="search" placeholder="search scenepacks…" value="${esc(query)}">
- <button type="button" id="filterToggle" aria-label="Filters" aria-expanded="false" onclick="searchArchive(true)">${icon('<path d="M3 6h7m4 0h7M3 12h2m4 0h12M3 18h11m4 0h3M12 4v4M7 10v4M16 16v4"/>')}<span></span></button>
+ ${showFilters ? `<button type="button" id="filterToggle" aria-label="Filters" aria-expanded="false" onclick="searchArchive(true)">${icon('<path d="M3 6h7m4 0h7M3 12h2m4 0h12M3 18h11m4 0h3M12 4v4M7 10v4M16 16v4"/>')}<span></span></button>` : ""}
  </form>`
 }
 function searchArchive(options) {
@@ -477,10 +482,7 @@ function searchArchive(options) {
 }
 function home() {
   app.innerHTML =
-    hero(copy.homeTitle, copy.eyebrow, "homeTitle", searchBar()) +
-    (exclusive
-      ? '<div class="tools"><a class="plain" href="#library">My exclusive library →</a></div>'
-      : "") +
+    hero(copy.homeTitle, copy.eyebrow, "homeTitle", searchBar("", exclusive)) +
     (exclusive || copy.showTrending === "Hide"
       ? ""
       : trending.length
@@ -525,8 +527,12 @@ function home() {
 function options(arr, v) {
   return arr.map((x) => "<option " + (x === v ? "selected" : "") + ">" + esc(x) + "</option>").join("")
 }
+function browseTitle() {
+  return exclusive ? "Browse exclusive scenepacks" : copy.browseTitle
+}
 function browse(parts) {
   let [, order, c, q, y, r, size, tag] = parts
+  if (exclusive && c?.startsWith("name:")) c = groups.indexOf(c.slice(5))
   if (/^(19|20)\d{2}$/.test(tag)) {
     y = tag
     tag = ""
@@ -534,7 +540,7 @@ function browse(parts) {
   if (/^4\s*k$/i.test(r)) r = "4K"
   const years = [...new Set(packs.flatMap((p) => p.years))].sort().reverse()
   app.innerHTML =
-    hero(copy.browseTitle, copy.eyebrow, "archiveTitle", searchBar(q)) +
+    hero(browseTitle(), copy.eyebrow, "archiveTitle", searchBar(q)) +
     '<div id="returnLink"></div><div class="tools" id="filters"><div id="filterOptions" hidden>' +
     [
       ["Category", ["All scenepacks", ...groups], groups[c]],
@@ -609,7 +615,7 @@ function filter(event) {
     input.dataset.category = c
     startSearchTypewriter(input, idx < 0 ? packs : packs.filter((p) => p.cats.includes(c)))
   }
-  $("archiveTitle").textContent = idx < 0 ? copy.browseTitle : c
+  $("archiveTitle").textContent = idx < 0 ? browseTitle() : c
   $("returnLink").innerHTML =
     idx < 0
       ? ""
@@ -659,13 +665,14 @@ function filter(event) {
       ? '<button onclick="follow(' +
         idx +
         ')">' +
-        (following.has(idx) ? "✓ Following" : "Follow category") +
+        (following.has(scopedId(groups[idx])) ? "✓ Following" : "Follow category") +
         "</button>"
       : "") +
     "</div>" +
     (list.length ? grid(list, o) : 'No matches. <a class="plain" href="/#requests">Request a pack →</a>')
 }
-function follow(i) {
+function follow(index) {
+  const i = scopedId(groups[index])
   following.has(i) ? following.delete(i) : following.add(i)
   persist()
   filter()
@@ -684,9 +691,12 @@ function detail(p) {
   let i = p.i
   const source = history.state?.source
   const activeCat = p.cats.includes(source) ? source : p.cat
-  const back = source
-    ? '<button class="plain" onclick="history.back()">&#8592; Back to ' + esc(source) + "</button>"
-    : '<a href="#home" class="plain">&#8592; Back to home</a>'
+  const back =
+    exclusive && location.hash.endsWith("/library")
+      ? '<a href="/#library" class="plain">← Back to my library</a>'
+      : source
+        ? '<button class="plain" onclick="history.back()">&#8592; Back to ' + esc(source) + "</button>"
+        : '<a href="#home" class="plain">&#8592; Back to home</a>'
   app.innerHTML =
     '<div class="split">' +
     back +
@@ -697,7 +707,7 @@ function detail(p) {
     '" src="' +
     p.img +
     '">' +
-    heart(i) +
+    heart(scopedId(p.id)) +
     "</div>" +
     (p.video ? '<video controls muted playsinline src="' + esc(p.video) + '"></video>' : "") +
     '</div><div><span class="label">' +
@@ -745,7 +755,8 @@ function download() {
   const p = packs[current]
   window.open(p.link, "_blank", "noopener,noreferrer")
   track("download", p.title)
-  historyList = [current, ...historyList.filter((i) => i !== current)]
+  const id = scopedId(packs[current].id)
+  historyList = [id, ...historyList.filter((i) => i !== id)]
   persist()
 }
 async function report(button) {
@@ -778,7 +789,7 @@ function collect() {
           '<p><button onclick="addTo(' +
           i +
           ')">' +
-          (a.ids.has(current) ? "Remove from " : "Add to ") +
+          (a.ids.has(scopedId(packs[current].id)) ? "Remove from " : "Add to ") +
           esc(a.name) +
           "</button></p>",
       )
@@ -789,10 +800,10 @@ function collect() {
 function createCollection(name) {
   if (!name.trim()) return
   name = name.trim()
-  if (name.length > 150 || collections.length >= 200 || collections.some((c) => c.name === name)) {
+  if (name.length > 150 || collections.length >= 400 || collections.some((c) => c.name === name)) {
     $("modal")
       .querySelector("input")
-      .setCustomValidity("Choose a unique name up to 150 characters. Maximum 200 collections.")
+      .setCustomValidity("Choose a unique name up to 150 characters. Maximum 400 collections.")
     $("modal").querySelector("input").reportValidity()
     return
   }
@@ -801,20 +812,70 @@ function createCollection(name) {
 }
 function addTo(i) {
   const c = collections[i],
-    remove = c.ids.has(current)
-  if (remove) c.ids.delete(current)
-  else c.ids.add(current)
+    remove = c.ids.has(scopedId(packs[current].id))
+  if (remove) c.ids.delete(scopedId(packs[current].id))
+  else c.ids.add(scopedId(packs[current].id))
   persist()
   modal.close()
   say((remove ? "Removed from " : "Saved to ") + c.name)
 }
+let exclusiveCards,
+  loadingExclusive = false
+async function loadExclusiveCards() {
+  loadingExclusive = true
+  try {
+    const response = await fetch("/api/exclusive-packs", { cache: "no-store" })
+    if (response.status === 403) exclusiveCards = []
+    else {
+      if (!response.ok) throw Error()
+      const data = await response.json()
+      exclusiveCards = data.packs.map((p) => ({
+        id: String(p.id || p.img),
+        libraryId: "x:" + (p.id || p.img),
+        title: packTitle(p),
+        img: esc(imgSrc(p.img)),
+        added: p.added,
+        show: [!p.hidden?.includes("res")],
+        values: [/^4\s*k$/i.test(p.res) ? "4K" : p.res],
+      }))
+    }
+  } catch {
+    if ($("exclusiveStatus"))
+      $("exclusiveStatus").textContent = "Could not load exclusive packs. Reload to retry."
+  } finally {
+    loadingExclusive = false
+  }
+  if (exclusiveCards && location.hash === "#library") library()
+}
 function library() {
+  const cards = new Map(packs.map((p) => ["m:" + p.id, p]))
+  for (const p of exclusiveCards || []) cards.set(p.libraryId, p)
+  const waiting =
+    me.loggedIn &&
+    !exclusiveCards &&
+    [...fav, ...historyList, ...following, ...collections.flatMap((c) => [...c.ids])].some((id) =>
+      id.startsWith("x:"),
+    )
+  if (waiting && !loadingExclusive) loadExclusiveCards()
+  const links = [...following]
+    .map((id) => {
+      const name = id.slice(2)
+      if (id.startsWith("x:"))
+        return exclusiveCards?.length
+          ? `<a href="/exclusive/#browse/Newest/name:${encodeURIComponent(name)}">${esc(name)} · Exclusive</a>`
+          : ""
+      const index = groups.indexOf(name)
+      return index < 0 ? "" : `<a href="#browse/Newest/${index}">${esc(name)}</a>`
+    })
+    .join("")
+
   app.innerHTML =
     hero(copy.libraryTitle) +
+    (waiting ? '<p id="exclusiveStatus" role="status">Loading exclusive packs…</p>' : "") +
     '<p id="syncStatus" class="muted" role="status">' +
     esc(syncText) +
     "</p>" +
-    (cloud && localData(libraryKey)
+    (cloud && guestLibrary()
       ? '<button onclick="importLibrary()">Import this browser’s library</button> '
       : "") +
     '<button class="plain" onclick="historyList=[];persist();library()">Clear download history</button>' +
@@ -823,23 +884,20 @@ function library() {
       ...collections.map((a) => [a.name, a.ids]),
       [copy.historyTitle, historyList],
     ]
+      .map(([name, ids]) => [name, [...ids].map((id) => cards.get(id)).filter(Boolean)])
       .map(
         ([name, ids]) =>
           '<section><div class="split"><h2>' +
           esc(name) +
           "</h2></div>" +
-          ([...ids].length
-            ? grid([...ids].map((i) => packs[i]))
-            : '<a class="plain" href="#browse">Browse packs →</a>') +
+          (ids.length ? grid(ids) : '<a class="plain" href="#browse">Browse packs →</a>') +
           "</section>",
       )
       .join("") +
     "<h2>" +
     esc(copy.followingTitle) +
     '</h2><div class="tools">' +
-    ([...following]
-      .map((i) => '<a href="#browse/Newest/' + i + '">' + esc(groups[i]) + "</a>")
-      .join("") || "Choose a category in Browse to follow it.") +
+    (links || "Choose a category in Browse to follow it.") +
     "</div>"
 }
 let lastView = ""
@@ -864,14 +922,16 @@ function refresh() {
     document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("on", a.hash === "#" + route))
   if (exclusive) {
     document.title = "Exclusive — sceneagb"
-    if (["requests", "showcase"].includes(route)) {
+    if (["requests", "showcase", "library"].includes(route)) {
       location.replace("/#" + route)
       return
     }
   }
   if (route === "browse") browse(parts)
-  else if (route === "library") library()
-  else if (route === "requests") {
+  else if (route === "library") {
+    exclusiveCards = undefined
+    library()
+  } else if (route === "requests") {
     if (parts[1] === "new") history.replaceState(history.state, "", "#requests")
     board()
     if (parts[1] === "new") requestForm()

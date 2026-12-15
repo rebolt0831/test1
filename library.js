@@ -1,4 +1,6 @@
-const libraryURL = "/api/library" + (exclusive ? "?exclusive" : "")
+const libraryURL = "/api/library?unified"
+const libraryKey = "sceneagb-unified-library"
+const scopedId = (id) => (exclusive ? "x:" : "m:") + id
 let cloud,
   syncTimer,
   sending = false,
@@ -11,21 +13,49 @@ function localData(key) {
   }
 }
 function snapshot() {
-  const ids = (items) => [...items].map((i) => packs[i].id)
   return {
-    fav: ids(fav),
-    history: ids(historyList),
-    following: [...following].map((i) => groups[i]),
-    collections: collections.map((c) => ({ name: c.name, ids: ids(c.ids) })),
+    fav: [...fav],
+    history: historyList,
+    following: [...following],
+    collections: collections.map((c) => ({ name: c.name, ids: [...c.ids] })),
   }
 }
 function restore(data = {}) {
-  const indices = (items) =>
-    (items || []).map((id) => packs.findIndex((p) => p.id === id)).filter((i) => i >= 0)
-  fav = new Set(indices(data.fav))
-  historyList = indices(data.history)
-  collections = (data.collections || []).map((c) => ({ name: c.name, ids: new Set(indices(c.ids)) }))
-  following = new Set((data.following || []).map((g) => groups.indexOf(g)).filter((i) => i >= 0))
+  fav = new Set(data.fav)
+  historyList = data.history || []
+  following = new Set(data.following)
+  collections = (data.collections || []).map((c) => ({ name: c.name, ids: new Set(c.ids) }))
+}
+function scopedData(data, prefix) {
+  const scope = (items) => (items || []).map((id) => prefix + id)
+  return {
+    fav: scope(data.fav),
+    history: scope(data.history),
+    following: scope(data.following),
+    collections: (data.collections || []).map((c) => ({ name: c.name, ids: scope(c.ids) })),
+  }
+}
+function guestLibrary() {
+  const saved = localData(libraryKey)
+  if (saved) return saved
+  const legacy = localData("sceneagb-library")
+  return legacy && scopedData(legacy, "m:")
+}
+function previousCache() {
+  let data = {},
+    pending = {}
+  let dirty = false
+  for (const [key, prefix] of [
+    ["sceneagb-library", "m:"],
+    ["sceneagb-exclusive-library", "x:"],
+  ]) {
+    const old = localData(key + ":" + me.id)
+    if (old?.owner !== me.id) continue
+    data = mergeLibrary({}, data, scopedData(old.data, prefix))
+    pending = mergeLibrary({}, pending, scopedData(old.pending || old.data, prefix))
+    if (old.pending) dirty = true
+  }
+  return { data, owner: me.id, rev: -1, ...(dirty ? { pending } : {}) }
 }
 // Apply only this browser's changes to a more recent remote library.
 function mergeLibrary(base, local, remote) {
@@ -62,10 +92,10 @@ function cacheLibrary() {
 }
 async function loadLibrary() {
   if (!me.loggedIn || !me.id) {
-    restore(localData(libraryKey) || {})
+    restore(guestLibrary() || {})
     return
   }
-  const cached = localData(libraryKey + ":" + me.id)
+  const cached = localData(libraryKey + ":" + me.id) || previousCache()
   try {
     const res = await fetch(libraryURL, { cache: "no-store" })
     if (!res.ok) throw Error()
@@ -141,7 +171,7 @@ async function pushLibrary() {
   }
 }
 function importLibrary() {
-  const guest = localData(libraryKey)
+  const guest = guestLibrary()
   if (!guest || !cloud) return
   restore(mergeLibrary({}, snapshot(), guest))
   persist()
