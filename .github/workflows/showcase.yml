@@ -28,7 +28,7 @@ jobs:
             "Already checked") echo "Recent run already completed" ;;
             "Paused for the monthly credit reserve") echo "Monthly reserve reached" ;;
             "Awaiting Apify configuration") echo "::error::Missing Apify configuration"; exit 1 ;;
-            "Paused"*) echo "::error::Check Apify limits and plan"; exit 1 ;;
+            "Paused"*) echo "::error::$result"; exit 1 ;;
             "Check failed for "*) echo "::error::$result"; exit 1 ;;
             *) echo "::error::Tracker did not confirm the check"; exit 1 ;;
           esac

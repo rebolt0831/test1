@@ -116,7 +116,7 @@ export async function check(env) {
   const state = (await kv.get("tracker:state", "json")) || { start: now }
   const reserved = await kv.get("tracker:reservation", "json")
   if (reserved && (!state.checked || reserved.checked > state.checked)) Object.assign(state, reserved)
-  if (now - state.checked < 25 * 60000) return new Response("Already checked")
+  if (reserved && now - reserved.checked < 25 * 60000) return new Response("Already checked")
   state.checked = now
   const finish = async (status, code = 200) => {
     state.status = status
@@ -130,7 +130,7 @@ export async function check(env) {
       body: body ? JSON.stringify(body) : undefined,
       redirect: "error",
     })
-    if (!res.ok) throw Error()
+    if (!res.ok) throw new Error("HTTP " + res.status)
     return res.json()
   }
   try {
@@ -138,15 +138,11 @@ export async function check(env) {
     const used = data.current.monthlyUsageUsd
     const limit = data.limits.maxMonthlyUsageUsd
     const { startAt, endAt } = data.monthlyUsageCycle
-    if (
-      !Number.isFinite(used) ||
-      used < 0 ||
-      !Number.isFinite(limit) ||
-      limit <= 0 ||
-      limit > 5 ||
-      !(Date.parse(startAt) <= now && now <= Date.parse(endAt))
-    )
-      throw Error()
+    if (!Number.isFinite(used) || used < 0) return finish("Paused - no valid usage figure",503)
+    if (!Number.isFinite(limit) || limit <= 0) return finish("Paused - missing monthly limit",503)
+    if (limit > 5) return finish("Paused - monthly limit exceeds free allowance",503)
+    if (!(Date.parse(startAt) <= now && now <= Date.parse(endAt)))
+      return finish("Paused - invalid billing dates",503)
     state.used = used
     if (state.cycle !== startAt) {
       state.cycle = startAt
@@ -155,8 +151,9 @@ export async function check(env) {
     // Reserve the entire per-run cap even if usage reporting is delayed or a run fails.
     if (Math.max(used, state.runs * perCheck) + perCheck > Math.min(4, limit - 1))
       return finish("Paused for the monthly credit reserve")
-  } catch {
-    return finish("Paused — verify Apify access and free plan", 503)
+  } catch (error) {
+    const reason = /^HTTP \d{3}$/.test(error.message) ? error.message : "unexpected response"
+    return finish("Paused - Apify limits " + reason, 503)
   }
   state.runs++
   await kv.put(
