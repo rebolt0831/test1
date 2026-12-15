@@ -8,10 +8,10 @@ const MAX_FILES = 3
 const MAX_BYTES = 5 * 1024 * 1024
 const ALLOWED = ["image/png", "image/jpeg", "image/gif", "image/webp"]
 
-// One board slot per account per UK calendar day. Never publish Discord IDs.
+// One board slot per account per GMT calendar day. Never publish Discord IDs.
 const pending = new Set()
 async function dailyId(id) {
-  const day = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London" }).format(new Date())
+  const day = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC" }).format(new Date())
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(day + ":" + id))
   return "daily-" + Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("")
 }
@@ -43,7 +43,8 @@ export async function onRequestPost({ request, env }) {
   const title = String(form.get("title") || "")
     .trim()
     .slice(0, 100)
-  const message = String(form.get("message") || "")
+  // Older forms promised that "message" would only be sent to Discord.
+  const message = String(form.get("publicDescription") || form.get("message") || "")
     .trim()
     .slice(0, 500)
   if (!title) {
@@ -83,13 +84,15 @@ export async function onRequestPost({ request, env }) {
   const id = await dailyId(payload.id)
   const key = "request:" + id
   const limit = () =>
-    json({ error: "You’ve already requested a pack today. Try again after midnight UK time." }, 429)
+    json({ error: "You’ve already requested a pack today. Try again after midnight GMT." }, 429)
   if (pending.has(id)) return limit()
   pending.add(id)
-  const entry = { id, title, type: "request", created: Date.now() }
+  const description = form.get("publicDescription") ? message : ""
+  const summary = { id, title, type: "request", created: Date.now(), hasDescription: !!description }
+  const entry = { ...summary, description }
   try {
     if (await kv.get(key)) return limit()
-    await kv.put(key, JSON.stringify(entry), { metadata: entry })
+    await kv.put(key, JSON.stringify(entry), { metadata: summary })
   } catch {
     return json({ error: "Could not publish your request. Please try again later." }, 503)
   } finally {

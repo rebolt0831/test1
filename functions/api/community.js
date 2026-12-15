@@ -16,6 +16,13 @@ async function list(kv, prefix) {
 export async function onRequest({ request, env }) {
   const kv = env.SCENEAGB_KV
   if (!kv) return fail("Board unavailable", 503)
+  const requestId = new URL(request.url).searchParams.get("request")
+  if (request.method === "GET" && requestId !== null) {
+    if (!/^daily-[0-9a-f]{64}$/.test(requestId)) return fail("Invalid request")
+    const item = await kv.get("request:" + requestId, "json")
+    if (item?.type !== "request") return fail("Request unavailable", 404)
+    return reply({ description: item.description || "" })
+  }
   const user = await verifySession(getCookie(request, "session"), env.SESSION_SECRET)
   const key = "community:v1"
   const items = (await kv.get(key, "json")) || []
@@ -89,8 +96,10 @@ export async function onRequest({ request, env }) {
     if (editing) Object.assign(item, entry)
     else items.unshift(entry)
   } else return fail("Entry unavailable")
-  if (submittedKey) await kv.put(submittedKey, JSON.stringify(item), { metadata: item })
-  else await kv.put(key, JSON.stringify(items))
+  if (submittedKey) {
+    const { description, ...summary } = item
+    await kv.put(submittedKey, JSON.stringify(item), { metadata: summary })
+  } else await kv.put(key, JSON.stringify(items))
   return reply({
     ok: true,
     entry:

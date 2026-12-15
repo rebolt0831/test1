@@ -48,18 +48,23 @@ function renderBoard(edits, message = "") {
     me.isAdmin
       ? `<button onclick="editor('${type}')">+ Add ${type === "edit" ? "edit" : type === "soon" ? "upcoming pack" : "voting option"}</button>`
       : ""
+  const ordered = entries.map((item, index) => ({ item, index }))
   const rows = (type) =>
     message ||
-    entries
-      .map((a, i) => {
-        if (a.type !== type) return ""
+    ordered
+      .filter(({ item }) => item.type === type)
+      .sort((a, b) => (type === "request" ? b.item.votes - a.item.votes : 0))
+      .map(({ item: a, index: i }) => {
         if (type === "edit") {
           const pack = packs.find((p) => p.id === a.pack)
           return `<article class="box showfilm">${pack ? '<img src="' + pack.img + '" alt="">' : ""}<span class="title">${esc(a.title)}</span><p>Edited by ${esc(a.credit)}</p><a class="primary" style="display:inline-block;padding:10px;border-radius:8px" href="${esc(a.url)}" rel="noopener noreferrer" target="_blank">Watch edit ↗</a>${pack ? '<p><a class="plain" href="#pack/' + encodeURIComponent(pack.id) + '">' + esc(pack.title) + " →</a></p>" : ""}${controls(i)}</article>`
         }
         if (type === "soon")
           return `<article class="box"><span class="label">In progress</span><span class="title">${esc(a.title)}</span>${controls(i)}</article>`
-        return `<article class="box"><div class="split"><span class="label">Requested</span><button aria-pressed="${a.mine}" class="${a.mine ? "on" : ""}" onclick="vote(${i},this)">${a.mine ? "✓ Voted" : "↑ Vote"} · ${a.votes}</button></div><span class="title">${esc(a.title)}</span>${controls(i, true)}</article>`
+        const details = a.hasDescription
+          ? `<button class="title requestTitle" aria-expanded="false" aria-controls="description-${i}" onclick="toggleDescription(${i},this)">${esc(a.title)}</button><p id="description-${i}" class="muted" hidden aria-live="polite"></p>`
+          : `<span class="title">${esc(a.title)}</span>`
+        return `<article class="box"><div class="split"><span class="label">Requested</span><button aria-pressed="${a.mine}" class="${a.mine ? "on" : ""}" onclick="vote(${i},this)">${a.mine ? "✓ Voted" : "↑ Vote"} · ${a.votes}</button></div>${details}${controls(i, true)}</article>`
       })
       .join("") ||
     '<p class="muted">Nothing here yet.</p>'
@@ -68,6 +73,23 @@ function renderBoard(edits, message = "") {
     (edits
       ? `<section><div class="split">${add("edit")}</div><p class="muted">${esc(copy.showcaseInfo)}</p><div class="community">${rows("edit")}</div></section>`
       : `<section><div class="split"><h2>${esc(copy.soonTitle)}</h2>${add("soon")}</div><div class="community">${rows("soon")}</div></section><section><div class="split"><h2>${esc(copy.voteTitle)}</h2><div class="row">${add("request")}<button class="primary" onclick="requestForm()">+ Request a pack</button></div></div><p class="muted">${esc(copy.voteInfo)}</p><div id="votes">${rows("request")}</div></section>`)
+}
+async function toggleDescription(index, button) {
+  const item = entries[index]
+  const text = $(button.getAttribute("aria-controls"))
+  text.hidden = !text.hidden
+  button.setAttribute("aria-expanded", String(!text.hidden))
+  if (text.hidden) return
+  text.textContent = item.description || "Loading…"
+  if (item.description) return
+  try {
+    const res = await fetch("/api/community?request=" + encodeURIComponent(item.id))
+    if (!res.ok) throw Error()
+    item.description = (await res.json()).description
+    text.textContent = item.description || "No description added."
+  } catch {
+    text.textContent = "Could not load the description. Close and reopen to retry."
+  }
 }
 function verified() {
   if (me.hasAccess) return true
@@ -87,7 +109,13 @@ async function vote(i, btn) {
     await community({ action: "vote", id: a.id, on: !a.mine })
     a.mine = !a.mine
     a.votes += a.mine ? 1 : -1
-    if (btn.isConnected) renderBoard(false)
+    if (btn.isConnected) {
+      const open = [...document.querySelectorAll('#votes .requestTitle[aria-expanded="true"]')].map(
+        (button) => button.getAttribute("aria-controls"),
+      )
+      renderBoard(false)
+      for (const id of open) document.querySelector(`#votes [aria-controls="${id}"]`)?.click()
+    }
   } catch {
     say("Could not save your vote. Please retry.")
     btn.disabled = false
@@ -142,8 +170,8 @@ function requestForm() {
   if (!verified()) return
   popup(
     "Request a pack",
-    `<form id="ask" class="entry"><small>One request per day. Resets at midnight UK time. Your title goes straight onto the public voting list. The description and pictures go to Discord only.</small><label>Title<input name="title" required maxlength="100"></label>
- <label>Description (optional)<textarea name="message" maxlength="500"></textarea></label>
+    `<form id="ask" class="entry"><small>One request per day. Resets at midnight GMT. Your title and description will be public and sent to Discord. Pictures go to Discord only.</small><label>Title<input name="title" required maxlength="100"></label>
+ <label>Description (optional)<textarea name="publicDescription" maxlength="500"></textarea></label>
  <label>Pictures (optional)<input id="pictures" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple></label>
  <small>Up to three images, 5 MB each.</small><div class="shots" id="shots"></div><p role="status"></p><button class="primary">Send request</button></form>`,
   )
