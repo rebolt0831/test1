@@ -1227,6 +1227,12 @@ header .row {
   text-wrap: pretty;
   margin: 10px 0 4px;
 }
+.collection:not(.editing) :is(.editOnly, .removePack) {
+  display: none;
+}
+#votes .title {
+  overflow-wrap: anywhere;
+}
 .collection .split h2 {
   overflow-wrap: anywhere;
 }

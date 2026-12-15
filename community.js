@@ -19,11 +19,20 @@ function showcase() {
 async function loadBoard(edits) {
   const version = ++boardVersion
   const route = location.hash
+  const initial = entries
   renderBoard(edits, "Loading…")
   try {
     const result = await community()
     if (location.hash !== route || version !== boardVersion) return
-    entries = result
+    entries =
+      entries === initial
+        ? result
+        : [
+            ...entries.filter(
+              (item) => !initial.includes(item) && !result.some((r) => r.id === item.id),
+            ),
+            ...result,
+          ]
     renderBoard(edits)
   } catch {
     if (location.hash === route && version === boardVersion)
@@ -133,10 +142,10 @@ function requestForm() {
   if (!verified()) return
   popup(
     "Request a pack",
-    `<form id="ask" class="entry"><label>Title<input name="title" required maxlength="100"></label>
+    `<form id="ask" class="entry"><small>One request per day. Resets at midnight UK time. Your title goes straight onto the public voting list. The description and pictures go to Discord only.</small><label>Title<input name="title" required maxlength="100"></label>
  <label>Description (optional)<textarea name="message" maxlength="500"></textarea></label>
  <label>Pictures (optional)<input id="pictures" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple></label>
- <small>Up to three images, 5 MB each. Sent to the team on Discord for review.</small><div class="shots" id="shots"></div><p role="status"></p><button class="primary">Send request</button></form>`,
+ <small>Up to three images, 5 MB each.</small><div class="shots" id="shots"></div><p role="status"></p><button class="primary">Send request</button></form>`,
   )
   const form = $("ask"),
     status = form.querySelector("p"),
@@ -184,9 +193,19 @@ function requestForm() {
     button.disabled = true
     try {
       const res = await fetch("/api/request", { method: "POST", body: data })
-      if (!res.ok) throw Error((await res.json()).error)
+      const result = await res.json()
+      if (!res.ok) throw Error(result.error)
       if (form.isConnected) modal.close()
-      say("Request sent for review")
+      if (location.hash === "#requests") {
+        entries = [result.entry, ...entries.filter((item) => item.id !== result.entry.id)]
+        renderBoard(false)
+      }
+      say(
+        result.sent
+          ? "Request published and sent to Discord"
+          : "Request published. Discord delivery failed.",
+        3500,
+      )
     } catch (err) {
       status.textContent = err.message
       button.disabled = false

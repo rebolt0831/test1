@@ -384,7 +384,9 @@ function grid(list, mode = "", row = false, collection = null) {
           uploaded(p.added) +
           "</a>" +
           heart(id) +
-          (collection ? `<button class="removePack" data-id="${esc(id)}" aria-label="Remove ${esc(p.title)} from ${esc(collection)}" onclick="removePack(this)">Remove</button>` : "") +
+          (collection
+            ? `<button class="removePack" data-id="${esc(id)}" aria-label="Remove ${esc(p.title)} from ${esc(collection)}" onclick="removePack(this)">Remove</button>`
+            : "") +
           "</article>"
         )
       })
@@ -821,6 +823,48 @@ function addTo(i) {
   modal.close()
   say((remove ? "Removed from " : "Saved to ") + c.name)
 }
+const editingCollections = new Set()
+function editCollection(button) {
+  const section = button.closest(".collection")
+  const name = section.dataset.name
+  const editing = section.classList.toggle("editing")
+  if (editing) editingCollections.add(name)
+  else editingCollections.delete(name)
+  button.textContent = editing ? "Done" : "Edit"
+  button.setAttribute("aria-expanded", String(editing))
+}
+function renameCollection(name) {
+  popup(
+    "Rename collection",
+    `<form id="renameForm" class="entry">
+ <label>Collection name<input name="newName" required maxlength="150"></label>
+ <p role="status"></p><div class="row"><button type="button" onclick="modal.close()">Cancel</button>
+ <button class="primary">Save name</button></div></form>`,
+  )
+  const form = $("renameForm")
+  const input = form.elements.newName
+  input.value = name
+  input.select()
+  form.onsubmit = (event) => {
+    event.preventDefault()
+    const next = input.value.trim()
+    if (next === name) return modal.close()
+    const collection = collections.find((c) => c.name === name)
+    if (!collection || !next || collections.some((c) => c.name === next)) {
+      form.querySelector("p").textContent = !collection
+        ? "This collection has changed. Reopen My library."
+        : "Choose a unique, non-empty name."
+      return
+    }
+    collection.name = next
+    editingCollections.delete(name)
+    editingCollections.add(next)
+    modal.close()
+    persist()
+    library()
+    say("Collection renamed")
+  }
+}
 function removePack(button) {
   const name = button.closest(".collection").dataset.name
   const collection = collections.find((item) => item.name === name)
@@ -830,11 +874,15 @@ function removePack(button) {
   say("Removed from " + name)
 }
 function confirmDeleteCollection(name) {
-  popup("Delete collection?", `
+  popup(
+    "Delete collection?",
+    `
     <p class="deletePrompt">Delete “${esc(name)}” from My library? Your favourites, other collections and download history will stay the same.</p>
     <div class="row"><button onclick="modal.close()">Cancel</button>
-    <button class="primary" id="deleteCollection">Delete collection</button></div>`)
+    <button class="primary" id="deleteCollection">Delete collection</button></div>`,
+  )
   $("deleteCollection").onclick = () => {
+    editingCollections.delete(name)
     collections = collections.filter((item) => item.name !== name)
     modal.close()
     persist()
@@ -909,10 +957,15 @@ function library() {
     ]
       .map(([name, ids, isCollection]) => {
         const items = [...ids].map((id) => cards.get(id)).filter(Boolean)
+        const editing = isCollection && editingCollections.has(name)
         const controls = isCollection
-          ? '<button onclick="confirmDeleteCollection(this.closest(\'.collection\').dataset.name)">Delete collection</button>'
+          ? `<div class="row">
+          <button aria-expanded="${editing}" onclick="editCollection(this)">${editing ? "Done" : "Edit"}</button>
+          <button class="editOnly" onclick="renameCollection(this.closest('.collection').dataset.name)">Rename</button>
+          <button class="editOnly" onclick="confirmDeleteCollection(this.closest('.collection').dataset.name)">Delete collection</button>
+          </div>`
           : ""
-        return `<section${isCollection ? ` class="collection" data-name="${esc(name)}"` : ""}>
+        return `<section${isCollection ? ` class="collection${editing ? " editing" : ""}" data-name="${esc(name)}"` : ""}>
           <div class="split"><h2>${esc(name)}</h2>${controls}</div>
           ${items.length ? grid(items, "", false, isCollection ? name : null) : '<a class="plain" href="#browse">Browse packs →</a>'}
         </section>`
@@ -942,6 +995,7 @@ function refresh() {
         }
       }),
     route = parts[0] || "home"
+  if (route !== "library") editingCollections.clear()
   if (!exclusive)
     document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("on", a.hash === "#" + route))
   if (exclusive) {

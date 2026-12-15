@@ -20,6 +20,11 @@ export async function onRequest({ request, env }) {
   const key = "community:v1"
   const items = (await kv.get(key, "json")) || []
   if (request.method === "GET") {
+    const submitted = (await list(kv, "request:"))
+      .map((key) => key.metadata)
+      .filter((item) => item?.type)
+    submitted.sort((a, b) => b.created - a.created)
+    items.unshift(...submitted)
     const votes = items.some((i) => i.type === "request") ? await list(kv, "vote:") : []
     return reply(
       items.map((item) => {
@@ -37,7 +42,12 @@ export async function onRequest({ request, env }) {
     return fail("Invalid request", 403)
   if (!user) return fail("Log in to continue", 401)
   const body = await request.json()
-  const item = items.find((i) => i.id === body.id)
+  const submittedKey =
+    /^daily-[0-9a-f]{64}$/.test(body.id) && ["vote", "remove", "promote", "update"].includes(body.action)
+      ? "request:" + body.id
+      : null
+  const item = submittedKey ? await kv.get(submittedKey, "json") : items.find((i) => i.id === body.id)
+  if (submittedKey && !item?.type) return fail("Entry unavailable")
   if (body.action === "vote") {
     if (!user.hasAccess || !user.id) return fail("Verified members only", 403)
     if (item?.type !== "request") return fail("Voting closed")
@@ -47,6 +57,11 @@ export async function onRequest({ request, env }) {
     return reply({ ok: true })
   }
   if (!(await isLiveAdmin(user, env))) return fail("Team only", 403)
+  if (body.action === "remove" && submittedKey) {
+    // Keep the daily slot occupied after moderation.
+    await kv.put(submittedKey, "{}", { expirationTtl: 48 * 3600 })
+    return reply({ ok: true })
+  }
   if (body.action === "remove" && item) items.splice(items.indexOf(item), 1)
   else if (body.action === "promote" && item?.type === "request") item.type = "soon"
   else if (body.action === "add" || body.action === "update") {
@@ -74,7 +89,8 @@ export async function onRequest({ request, env }) {
     if (editing) Object.assign(item, entry)
     else items.unshift(entry)
   } else return fail("Entry unavailable")
-  await kv.put(key, JSON.stringify(items))
+  if (submittedKey) await kv.put(submittedKey, JSON.stringify(item), { metadata: item })
+  else await kv.put(key, JSON.stringify(items))
   return reply({
     ok: true,
     entry:
