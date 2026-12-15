@@ -73,6 +73,11 @@ function renderBoard(edits, message = "") {
     (edits
       ? `<section><div class="split">${add("edit")}</div><p class="muted">${esc(copy.showcaseInfo)}</p><div class="community">${rows("edit")}</div></section>`
       : `<section><div class="split"><h2>${esc(copy.soonTitle)}</h2>${add("soon")}</div><div class="community">${rows("soon")}</div></section><section><div class="split"><h2>${esc(copy.voteTitle)}</h2><div class="row">${add("request")}<button class="primary" onclick="requestForm()">+ Request a pack</button></div></div><p class="muted">${esc(copy.voteInfo)}</p><div id="votes">${rows("request")}</div></section>`)
+  if (edits && me.isAdmin && !message) {
+    const panel = document.createElement("section")
+    app.querySelector(".hero").after(panel)
+    reviewPanel(panel)
+  }
 }
 async function toggleDescription(index, button) {
   const item = entries[index]
@@ -133,7 +138,7 @@ async function manage(i, action) {
     say("Could not save changes. Please retry.")
   }
 }
-function editor(type, index) {
+function editor(type, index, clip) {
   const previous = entries[index]
   popup(
     previous ? "Edit entry" : "Publish entry",
@@ -144,6 +149,13 @@ function editor(type, index) {
       const control = $("publish").elements.namedItem(field)
       if (control) control.value = previous[field] || ""
     }
+  if (clip) {
+    const fields = $("publish").elements
+    fields.title.value = clip.caption.split("\n")[0].slice(0, 100) || clip.platform + " edit"
+    fields.credit.value = clip.credit
+    fields.url.value = clip.url
+    fields.pack.selectedIndex = -1
+  }
   $("publish").onsubmit = async (e) => {
     e.preventDefault()
     const f = e.target,
@@ -156,6 +168,7 @@ function editor(type, index) {
     f.querySelector("button").disabled = true
     try {
       const result = await community(data)
+      if (clip) await dismissClip(clip.id).catch(() => say("Published. Dismiss the review manually."))
       if (previous) Object.assign(previous, result.entry)
       else entries.unshift(result.entry)
       modal.close()
@@ -238,5 +251,60 @@ function requestForm() {
       status.textContent = err.message
       button.disabled = false
     }
+  }
+}
+
+async function dismissClip(id) {
+  const response = await fetch("/api/showcase-review", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id }),
+  })
+  if (!response.ok) throw Error()
+}
+async function reviewPanel(panel) {
+  panel.innerHTML =
+    '<div class="split"><h2>TikTok &amp; Instagram review</h2><button>Refresh</button></div><p class="muted" role="status">Checking tracker…</p><div class="community"></div>'
+  panel.querySelector("button").onclick = () => reviewPanel(panel)
+  const status = panel.querySelector("p")
+  try {
+    const res = await fetch("/api/showcase-review", { cache: "no-store" })
+    if (!res.ok) throw Error()
+    const data = await res.json()
+    status.textContent = [
+      data.status,
+      data.checked ? new Date(data.checked).toLocaleString("en-GB") : "",
+      Number.isFinite(data.used) ? "$" + data.used.toFixed(2) + " account usage" : "",
+      data.total + " pending",
+      "Admins only",
+    ]
+      .filter(Boolean)
+      .join(" · ")
+    for (const clip of data.clips) {
+      const card = document.createElement("article")
+      card.className = "box"
+      card.style.overflowWrap = "anywhere"
+      card.innerHTML = `<span class="title">${esc(clip.credit)}</span><small>${new Date(clip.date).toLocaleString("en-GB")}</small><p>${esc(clip.caption)}</p><div class="row"><a class="action" target="_blank" rel="noopener noreferrer" href="${esc(clip.url)}">Watch on ${esc(clip.platform)} ↗</a><button class="primary">Review</button><button class="plain">Dismiss</button></div>`
+      const review = card.querySelector(".primary")
+      if (entries.some((entry) => entry.url === clip.url)) {
+        review.textContent = "Already published"
+        review.disabled = true
+      }
+      review.onclick = () => editor("edit", undefined, clip)
+      card.querySelector(".plain").onclick = async (e) => {
+        e.target.disabled = true
+        try {
+          await dismissClip(clip.id)
+          card.remove()
+          status.textContent = "Dismissed. Refresh to load more edits."
+        } catch {
+          say("Could not dismiss edit.")
+          e.target.disabled = false
+        }
+      }
+      panel.querySelector(".community").append(card)
+    }
+  } catch {
+    status.textContent = "Could not load edit reviews."
   }
 }

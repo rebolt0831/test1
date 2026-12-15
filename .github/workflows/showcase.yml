@@ -1,0 +1,19 @@
+name: Check SceneAGB TikTok and Instagram edits
+on:
+  schedule:
+    - cron: "12,42 * * * *"
+  workflow_dispatch:
+permissions:
+  id-token: write
+concurrency: sceneagb-showcase
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger the private site tracker
+        shell: bash
+        run: |
+          jwt=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sceneagb-showcase" | jq -er .value)
+          echo "::add-mask::$jwt"
+          curl -fsS --max-time 210 -X POST -H "Authorization: Bearer $jwt" https://newsceneagb.pages.dev/api/showcase-check
