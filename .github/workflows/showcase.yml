@@ -1,5 +1,8 @@
 name: Check SceneAGB TikTok and Instagram edits
 on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/showcase.yml"]
   schedule:
     - cron: "12,42 * * * *"
   workflow_dispatch:
@@ -11,9 +14,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Wait for production to deploy the tracker
+        if: github.event_name == 'push'
+        run: sleep 60
       - name: Trigger the private site tracker
         shell: bash
         run: |
           jwt=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sceneagb-showcase" | jq -er .value)
           echo "::add-mask::$jwt"
-          curl -fsS --max-time 210 -X POST -H "Authorization: Bearer $jwt" https://newsceneagb.pages.dev/api/showcase-check
+          result=$(curl -sS --max-time 210 -X POST -H "Authorization: Bearer $jwt" https://newsceneagb.pages.dev/api/showcase-check)
+          case "$result" in
+            "TikTok and Instagram checked") echo "Both searches completed" ;;
+            "Already checked") echo "Recent run already completed" ;;
+            "Paused for the monthly credit reserve") echo "Monthly reserve reached" ;;
+            "Awaiting Apify configuration") echo "::error::Missing Apify configuration"; exit 1 ;;
+            "Paused"*) echo "::error::Check Apify limits and plan"; exit 1 ;;
+            "Check failed for "*) echo "::error::$result"; exit 1 ;;
+            *) echo "::error::Tracker did not confirm the check"; exit 1 ;;
+          esac

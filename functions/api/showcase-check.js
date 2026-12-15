@@ -51,7 +51,7 @@ async function scheduled(request) {
       claims.iss !== issuer ||
       claims.aud !== "sceneagb-showcase" ||
       claims.workflow_ref !== workflow ||
-      !["schedule", "workflow_dispatch"].includes(claims.event_name) ||
+      !["schedule", "workflow_dispatch", "push"].includes(claims.event_name) ||
       !(claims.exp > now && claims.nbf <= now + 10)
     )
       return false
