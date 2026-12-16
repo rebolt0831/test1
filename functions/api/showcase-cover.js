@@ -12,7 +12,12 @@ export async function onRequestGet({ request, env }) {
   if (!image) {
     const pending = await kv.getWithMetadata("preview:" + post.id, "arrayBuffer")
     if (pending.value) image = { bytes: pending.value, type: pending.metadata.type }
-    else if (!(await kv.get("missing:" + post.id))) {
+    else {
+      // Covers imported for edits published before the tracker saved previews.
+      const asset = await env.ASSETS.fetch(new URL("/images/showcase/" + post.id + ".jpg", request.url))
+      if (asset.ok && asset.headers.get("content-type")?.startsWith("image/jpeg")) return asset
+    }
+    if (!image && !(await kv.get("missing:" + post.id))) {
       image = await fromPage(post).catch(() => null)
       if (!image) await kv.put("missing:" + post.id, "1", { expirationTtl: 900 })
     }
