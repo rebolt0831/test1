@@ -204,6 +204,8 @@ export async function check(env) {
     if (!(Date.parse(startAt) <= now && now <= Date.parse(endAt)))
       return finish("Paused - invalid billing dates", 503)
     state.used = used
+    state.balanceChecked = now
+    state.balanceEnd = endAt
     if (state.cycle !== startAt) {
       state.cycle = startAt
       state.runs = 0

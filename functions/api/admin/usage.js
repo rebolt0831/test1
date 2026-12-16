@@ -1,14 +1,27 @@
 import { verifySession, getCookie, isLiveAdmin } from "../../_lib/session.js"
 
+async function readApi(url, options) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 9000)
+  try {
+    const response = await fetch(url, { ...options, redirect: "manual", signal: controller.signal })
+    if (!response.ok) return { failure: "HTTP " + response.status }
+    return await response.json()
+  } catch {
+    return { failure: controller.signal.aborted ? "Request timed out" : "Connection or response error" }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 async function cloudflare(env, date, now) {
   const token = env.CF_USAGE_TOKEN || env.CF_ANALYTICS_TOKEN
   if (!token || !env.CF_ACCOUNT_ID) return { missing: true }
   // Keep datasets independent so one unavailable metric doesn't hide the others.
+  const issues = new Set()
   async function query(field) {
-    const response = await fetch("https://api.cloudflare.com/client/v4/graphql", {
+    const result = await readApi("https://api.cloudflare.com/client/v4/graphql", {
       method: "POST",
-      redirect: "error",
-      signal: AbortSignal.timeout(9000),
       headers: { Authorization: "Bearer " + token.trim(), "Content-Type": "application/json" },
       body: JSON.stringify({
         query: `query Usage($account: string!) {
@@ -17,10 +30,13 @@ async function cloudflare(env, date, now) {
         variables: { account: env.CF_ACCOUNT_ID.trim() },
       }),
     })
-    if (!response.ok) return null
-    const result = await response.json()
     const rows = result.data?.viewer?.accounts?.[0]?.rows
-    return !result.errors?.length && Array.isArray(rows) ? rows : null
+    if (!result.errors?.length && Array.isArray(rows)) return rows
+    const message = result.errors?.[0]?.message || ""
+    issues.add(result.failure || (/auth|permit|permission|access|forbidden/i.test(message)
+      ? "Access denied. Check Account Analytics Read permission."
+      : message ? "Analytics query rejected" : "No matching account data"))
+    return null
   }
   const [workers, operations, storage] = await Promise.all([
     query(`workersInvocationsAdaptive(limit: 1, filter: {
@@ -33,7 +49,7 @@ async function cloudflare(env, date, now) {
       dimensions { namespaceId } max { byteCount }
     }`),
   ].map((task) => task.catch(() => null)))
-  const totals = {}
+  const totals = { issues: [...issues] }
   if (workers) totals.requests = workers.length ? workers[0].sum.requests : 0
   if (operations) {
     for (const key of ["read", "write", "delete", "list"]) {
@@ -46,17 +62,20 @@ async function cloudflare(env, date, now) {
 }
 
 async function apify(env) {
-  if (!env.APIFY_TOKEN) return null
-  const response = await fetch("https://api.apify.com/v2/users/me/limits", {
-    headers: { Authorization: "Bearer " + env.APIFY_TOKEN.trim() },
-    redirect: "error",
-    signal: AbortSignal.timeout(9000),
-  })
-  if (!response.ok) return null
-  const { data } = await response.json()
-  const used = data.current.monthlyUsageUsd
-  const limit = data.limits.maxMonthlyUsageUsd
-  const { startAt, endAt } = data.monthlyUsageCycle
+  if (!env.APIFY_TOKEN) return { failure: "APIFY_TOKEN is missing" }
+  const headers = { Authorization: "Bearer " + env.APIFY_TOKEN.trim() }
+  const { data, failure } = await readApi("https://api.apify.com/v2/users/me/limits", { headers })
+  if (failure) return { failure }
+  let used = data.current?.monthlyUsageUsd
+  const limit = data.limits?.maxMonthlyUsageUsd
+  let cycle = data.monthlyUsageCycle || data.usageCycle
+  if (!cycle?.endAt || !Number.isFinite(used)) {
+    const monthly = await readApi("https://api.apify.com/v2/users/me/usage/monthly", { headers })
+    if (monthly.failure) return { failure: monthly.failure }
+    cycle = monthly.data.usageCycle
+    used = monthly.data.totalUsageCreditsUsd
+  }
+  const { startAt, endAt } = cycle || {}
   if (!Number.isFinite(used) || used < 0 || !Number.isFinite(limit) || limit <= 0 ||
       !(Date.parse(startAt) <= Date.now() && Date.now() <= Date.parse(endAt))) return null
   return { used, limit, endAt }
@@ -71,5 +90,11 @@ export async function onRequestGet({ request, env }) {
     cloudflare(env, now.slice(0, 10), now.split(".")[0] + "Z").catch(() => ({})),
     apify(env).catch(() => null),
   ])
-  return Response.json({ now, cf, credits }, { headers })
+  let balance = credits
+  if (!credits?.endAt && env.SCENEAGB_KV) {
+    const last = await env.SCENEAGB_KV.get("tracker:state", "json").catch(() => null)
+    if (Number.isFinite(last?.used) && last.used >= 0 && last.balanceChecked && Date.parse(last.balanceEnd) > Date.now())
+      balance = { used: last.used, limit: 5, snapshot: last.balanceChecked }
+  }
+  return Response.json({ now, cf, credits: balance }, { headers })
 }

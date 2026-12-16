@@ -1100,13 +1100,15 @@ async function loadUsage(){
     if(!response.ok)throw Error()
     const {now,cf,credits}=await response.json()
     status.textContent="Checked "+new Date(now).toUTCString()+". Cloudflare daily limits reset at midnight UTC."
-    if(credits){
+    if(credits && !credits.failure){
       const {used,limit,endAt}=credits
       const money=n=>"$"+n.toFixed(3)
       card("Apify · monthly credits",money(Math.max(0,limit-used))+" left",
-        money(used)+" of "+money(limit)+" used · Cycle ends "+new Date(endAt).toUTCString()+
+        money(used)+" of "+money(limit)+" used · "+(credits.snapshot?
+        "Last tracker estimate against free allowance · "+new Date(credits.snapshot).toUTCString():
+        "Cycle ends "+new Date(endAt).toUTCString())+
         (limit<=5?". Tracker keeps $1 in reserve.":". Tracker pauses above a $5 limit."),used/limit)
-    }else card("Apify · monthly credits","Unavailable","Check APIFY_TOKEN and account access.")
+    }else card("Apify · monthly credits","Unavailable",credits?.failure||"No valid billing cycle returned.")
     const metrics=[["requests","Workers & Pages requests",100000],["read","KV reads",100000],
       ["write","KV writes",1000],["delete","KV deletes",1000],["list","KV list operations",1000],
       ["bytes","KV storage · peak today",1000000000]]
@@ -1124,7 +1126,7 @@ async function loadUsage(){
     }
     note.textContent="Cloudflare account estimates can lag. Storage shows the sum of namespace peaks and does not reset daily."+
       (cf.missing?" Add CF_ACCOUNT_ID and a read-only CF_USAGE_TOKEN in Pages settings.":
-      missing?" Some data is unavailable. Check Account Analytics Read access or retry after new data arrives.":"")
+      missing?" "+(cf.issues?.join(" ")||"Some data is unavailable. Check Account Analytics Read access or retry after new data arrives."):"")
   }catch{
     status.textContent="Couldn’t load usage. Check your admin session and try again."
   }finally{refresh.disabled=false}
