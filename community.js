@@ -56,8 +56,19 @@ function renderBoard(edits, message = "") {
       .sort((a, b) => (type === "request" ? b.item.votes - a.item.votes : 0))
       .map(({ item: a, index: i }) => {
         if (type === "edit") {
-          const pack = packs.find((p) => p.id === a.pack)
-          return `<article class="box showfilm">${pack ? '<img src="' + pack.img + '" alt="">' : ""}<span class="title">${esc(a.title)}</span><p>Edited by ${esc(a.credit)}</p><a class="primary" style="display:inline-block;padding:10px;border-radius:8px" href="${esc(a.url)}" rel="noopener noreferrer" target="_blank">Watch edit ↗</a>${pack ? '<p><a class="plain" href="#pack/' + encodeURIComponent(pack.id) + '">' + esc(pack.title) + " →</a></p>" : ""}${controls(i)}</article>`
+          const platform = /instagram\.com\//i.test(a.url)
+            ? "Instagram"
+            : /tiktok\.com\//i.test(a.url)
+              ? "TikTok"
+              : "Video"
+          const cover =
+            "/api/showcase-cover?id=" +
+            encodeURIComponent(a.id) +
+            "&v=" +
+            encodeURIComponent(a.url.split("?")[0].split("/").filter(Boolean).pop())
+          return `<article class="card showfilm"><a href="${esc(a.url)}" rel="noopener noreferrer" target="_blank" title="${esc(a.title)}">
+            <div class="art"><span class="watchFallback">Watch edit ↗</span><img loading="lazy" alt="" src="${cover}" onerror="this.remove()"><span class="badge">${platform} ↗</span></div>
+            <span class="title">${esc(a.credit)}</span></a>${controls(i)}</article>`
         }
         if (type === "soon")
           return `<article class="box"><span class="label">In progress</span><span class="title">${esc(a.title)}</span>${controls(i)}</article>`
@@ -71,7 +82,7 @@ function renderBoard(edits, message = "") {
   app.innerHTML =
     hero(edits ? copy.showcaseTitle : copy.requestsTitle) +
     (edits
-      ? `<section><div class="split">${add("edit")}</div><p class="muted">${esc(copy.showcaseInfo)}</p><div class="community">${rows("edit")}</div></section>`
+      ? `<section><div class="split">${add("edit")}</div><p class="muted">${esc(copy.showcaseInfo)}</p><div class="grid showcaseGrid">${rows("edit")}</div></section>`
       : `<section><div class="split"><h2>${esc(copy.soonTitle)}</h2>${add("soon")}</div><div class="community">${rows("soon")}</div></section><section><div class="split"><h2>${esc(copy.voteTitle)}</h2><div class="row">${add("request")}<button class="primary" onclick="requestForm()">+ Request a pack</button></div></div><p class="muted">${esc(copy.voteInfo)}</p><div id="votes">${rows("request")}</div></section>`)
   if (edits && me.isAdmin && !message) {
     const panel = document.createElement("section")

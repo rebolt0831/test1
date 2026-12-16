@@ -743,9 +743,26 @@ h2 {
 .detail h1 {
   overflow-wrap: anywhere;
 }
-.showfilm img {
-  max-width: 220px;
-  margin-bottom: 12px;
+.showcaseGrid .art {
+  aspect-ratio: 3 / 4;
+  display: grid;
+  place-items: center;
+}
+.showcaseGrid .art img {
+  position: absolute;
+  inset: 0;
+}
+.showcaseGrid .watchFallback {
+  color: var(--gold);
+}
+.showcaseGrid .showfilm .title {
+  overflow-wrap: anywhere;
+}
+.showcaseGrid .row {
+  margin-top: 8px;
+}
+.showcaseGrid > .muted {
+  grid-column: 1 / -1;
 }
 @media (max-width: 1050px) {
   nav {

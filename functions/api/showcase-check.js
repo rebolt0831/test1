@@ -1,3 +1,4 @@
+import { imageData } from "../_lib/covers.js"
 const issuer = "https://token.actions.githubusercontent.com"
 const workflow = "rebolt0831/test1/.github/workflows/showcase.yml@refs/heads/main"
 const sources = [
@@ -144,11 +145,11 @@ export async function check(env) {
       used = monthly.totalUsageCreditsUsd
     }
     const { startAt, endAt } = cycle || {}
-    if (!Number.isFinite(used) || used < 0) return finish("Paused - no valid usage figure",503)
-    if (!Number.isFinite(limit) || limit <= 0) return finish("Paused - missing monthly limit",503)
-    if (limit > 5) return finish("Paused - monthly limit exceeds free allowance",503)
+    if (!Number.isFinite(used) || used < 0) return finish("Paused - no valid usage figure", 503)
+    if (!Number.isFinite(limit) || limit <= 0) return finish("Paused - missing monthly limit", 503)
+    if (limit > 5) return finish("Paused - monthly limit exceeds free allowance", 503)
     if (!(Date.parse(startAt) <= now && now <= Date.parse(endAt)))
-      return finish("Paused - invalid billing dates",503)
+      return finish("Paused - invalid billing dates", 503)
     state.used = used
     if (state.cycle !== startAt) {
       state.cycle = startAt
@@ -158,7 +159,11 @@ export async function check(env) {
     if (Math.max(used, state.runs * perCheck) + perCheck > Math.min(4, limit - 1))
       return finish("Paused for the monthly credit reserve")
   } catch (error) {
-    const reason = /^HTTP \d{3}$/.test(error.message) ? error.message : error instanceof SyntaxError ? "invalid JSON" : "connection or token format error"
+    const reason = /^HTTP \d{3}$/.test(error.message)
+      ? error.message
+      : error instanceof SyntaxError
+        ? "invalid JSON"
+        : "connection or token format error"
     return finish("Paused - Apify limits " + reason, 503)
   }
   state.runs++
@@ -195,6 +200,14 @@ export async function check(env) {
       seen.add(item.id)
       const key = "tracker:clip:" + item.id
       if (await kv.get(key)) continue
+      const cover = await imageData(name === "Instagram" ? row.displayUrl : row.cover).catch(() => null)
+      if (cover)
+        await kv
+          .put("preview:" + item.id, cover.bytes, {
+            metadata: { type: cover.type },
+            expirationTtl: 1209600,
+          })
+          .catch(() => {})
       await kv.put(key, JSON.stringify(item), {
         metadata: { id: item.id, date: item.date, credit: item.credit },
       })
