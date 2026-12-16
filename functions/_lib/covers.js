@@ -31,17 +31,19 @@ export async function imageData(url) {
 }
 
 export async function fromPage(post) {
-  const response = await fetch(post.page, { redirect: "manual", signal: AbortSignal.timeout(8000) })
-  if (response.ok) {
+  const response = await fetch(post.page, { redirect: "manual", signal: AbortSignal.timeout(8000) }).catch(() => null)
+  if (response?.ok) {
     const html = await response.text()
     const cover = html.match(/"cover"\s*:\s*("(?:\\.|[^"\\])*")/)?.[1]
     const og = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)/i)?.[1]
-    const url = post.id.startsWith("ig-") ? og?.replaceAll("&amp;", "&") : cover && JSON.parse(cover)
+    const url = !post.id.startsWith("ig-") && cover ? JSON.parse(cover) : og?.replaceAll("&amp;", "&")
     const image = await imageData(url).catch(() => null)
     if (image) return image
   }
   if (!post.id.startsWith("ig-")) {
-    const embed = await fetch("https://www.tiktok.com/oembed?url=" + encodeURIComponent(post.page))
+    const embed = await fetch("https://www.tiktok.com/oembed?url=" + encodeURIComponent(post.page), {
+      signal: AbortSignal.timeout(8000),
+    })
     if (embed.ok) return imageData((await embed.json()).thumbnail_url)
   }
 }

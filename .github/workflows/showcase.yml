@@ -8,11 +8,12 @@ on:
   workflow_dispatch:
 permissions:
   id-token: write
+  contents: read
 concurrency: sceneagb-showcase
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - name: Wait for production to deploy the tracker
         if: github.event_name == 'push'
@@ -32,3 +33,19 @@ jobs:
             "Check failed for "*) echo "::error::$result"; exit 1 ;;
             *) echo "::error::Tracker did not confirm the check"; exit 1 ;;
           esac
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            functions/_lib
+            images/showcase
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Repair missing Showcase thumbnails
+        shell: bash
+        run: |
+          jwt=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sceneagb-showcase" | jq -er .value)
+          echo "::add-mask::$jwt"
+          SHOWCASE_JWT="$jwt" node .github/scripts/covers.mjs

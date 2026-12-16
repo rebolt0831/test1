@@ -1,4 +1,4 @@
-import { imageData } from "../_lib/covers.js"
+import { imageData, source } from "../_lib/covers.js"
 const issuer = "https://token.actions.githubusercontent.com"
 const workflow = "rebolt0831/test1/.github/workflows/showcase.yml@refs/heads/main"
 const sources = [
@@ -107,8 +107,57 @@ function candidate(row, start, now, platform) {
 
 export async function onRequestPost({ request, env }) {
   if (!(await scheduled(request))) return new Response("Forbidden", { status: 403 })
+  const params = new URL(request.url).searchParams
+  if (params.has("covers")) return repairCovers(env.SCENEAGB_KV, request, params.get("covers"))
   if (!env.APIFY_TOKEN) return new Response("Awaiting Apify configuration")
   return check(env)
+}
+
+// The scheduled runner can retrieve covers when the platform returns no image to Pages.
+async function repairCovers(kv, request, id) {
+  const published = ((await kv.get("community:v1", "json")) || [])
+    .filter((item) => item.type === "edit")
+    .map((item) => source(item.url))
+    .filter(Boolean)
+  if (id) {
+    const type = request.headers.get("content-type")
+    if (!/^(?:\d{15,24}|ig-[\w-]{5,32})$/.test(id) || !/^image\/(jpeg|png|webp|avif)$/.test(type))
+      return new Response(null, { status: 400 })
+    const live = published.some((post) => post.id === id)
+    if (!live) {
+      const raw = await kv.get("tracker:clip:" + id)
+      if (!raw || raw === "seen" || source(JSON.parse(raw).url)?.id !== id)
+        return new Response(null, { status: 404 })
+    }
+    const bytes = await request.arrayBuffer()
+    if (!bytes.byteLength || bytes.byteLength > 2000000) return new Response(null, { status: 413 })
+    await kv.put((live ? "cover:" : "preview:") + id, bytes, {
+      metadata: { type },
+      ...(live ? {} : { expirationTtl: 1209600 }),
+    })
+    return new Response(null, { status: 204 })
+  }
+  const keys = async (prefix) => {
+    const rows = []
+    let cursor
+    do {
+      const page = await kv.list({ prefix, cursor })
+      rows.push(...page.keys)
+      cursor = page.cursor
+    } while (cursor)
+    return rows
+  }
+  const [covers, previews, clips] = await Promise.all(["cover:", "preview:", "tracker:clip:"].map(keys))
+  const saved = new Set([...covers, ...previews].map((key) => key.name.split(":")[1]))
+  const missing = new Map(published.filter((post) => !saved.has(post.id)).map((post) => [post.id, post]))
+  const pending = clips.filter((key) => key.metadata && !saved.has(key.metadata.id))
+    .sort((a, b) => b.metadata.date - a.metadata.date).slice(0, 20)
+  for (const key of pending) {
+    const raw = await kv.get(key.name)
+    const post = raw && raw !== "seen" && source(JSON.parse(raw).url)
+    if (post && post.id === key.metadata.id) missing.set(post.id, post)
+  }
+  return Response.json([...missing.values()], { headers: { "Cache-Control": "no-store" } })
 }
 
 export async function check(env) {
@@ -200,7 +249,8 @@ export async function check(env) {
       seen.add(item.id)
       const key = "tracker:clip:" + item.id
       if (await kv.get(key)) continue
-      const cover = await imageData(name === "Instagram" ? row.displayUrl : row.cover).catch(() => null)
+      const coverUrl = name === "Instagram" ? row.displayUrl : row.cover || row.thumbnailUrl || row.videoMeta?.coverUrl
+      const cover = await imageData(coverUrl).catch(() => null)
       if (cover)
         await kv
           .put("preview:" + item.id, cover.bytes, {
