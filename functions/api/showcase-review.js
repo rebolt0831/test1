@@ -1,10 +1,11 @@
+import { records } from "../_lib/records.js"
 import { verifySession, getCookie, isLiveAdmin } from "../_lib/session.js"
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } })
 export async function onRequest({ env, request }) {
   const user = await verifySession(getCookie(request, "session"), env.SESSION_SECRET)
   if (!user || !(await isLiveAdmin(user, env))) return reply({}, 403)
-  const kv = env.SCENEAGB_KV
+  const kv = records(env)
   const prefix = "tracker:clip:"
   if (request.method === "POST" && request.headers.get("Origin") === new URL(request.url).origin) {
     const { id } = await request.json()

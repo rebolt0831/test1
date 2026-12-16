@@ -1,3 +1,4 @@
+import { records } from "../../_lib/records.js"
 import { verifySession, getCookie, isLiveAdmin } from "../../_lib/session.js"
 
 async function readApi(url, options) {
@@ -38,7 +39,7 @@ async function cloudflare(env, date, now) {
       : message ? "Analytics query rejected" : "No matching account data"))
     return null
   }
-  const [workers, pages, operations, storage] = await Promise.all([
+  const [workers, pages, operations, storage, d1] = await Promise.all([
     query(`workersInvocationsAdaptive(limit: 1, filter: {
       datetime_geq: "${date}T00:00:00Z", datetime_leq: "${now}"
     }) { sum { requests } }`),
@@ -51,8 +52,15 @@ async function cloudflare(env, date, now) {
     query(`kvStorageAdaptiveGroups(limit: 1000, filter: { date_geq: "${date}", date_leq: "${date}" }) {
       dimensions { namespaceId } max { byteCount }
     }`),
+    ...(env.SCENEAGB_DB ? [query(`d1AnalyticsAdaptiveGroups(limit: 1, filter: { date_geq: "${date}", date_leq: "${date}" }) {
+      sum { rowsRead rowsWritten }
+    }`)] : []),
   ].map((task) => task.catch(() => null)))
   const totals = { issues: [...issues] }
+  if (d1?.length) {
+    totals.d1Reads = d1[0].sum.rowsRead
+    totals.d1Writes = d1[0].sum.rowsWritten
+  }
   if (workers && pages) {
     totals.workers = workers.reduce((sum, row) => sum + row.sum.requests, 0)
     totals.pages = pages.reduce((sum, row) => sum + row.sum.requests, 0)
@@ -114,9 +122,14 @@ export async function onRequestGet({ request, env }) {
     cloudflare(env, now.slice(0, 10), now.split(".")[0] + "Z").catch(() => ({})),
     apify(env).catch(() => null),
   ])
+  if (env.SCENEAGB_DB) {
+    cf.d1Bound = true
+    const info = await env.SCENEAGB_DB.prepare("SELECT 1").all().catch(() => null)
+    cf.d1Bytes = info?.meta?.size_after
+  }
   let balance = credits
   if (!credits?.endAt && env.SCENEAGB_KV) {
-    const last = await env.SCENEAGB_KV.get("tracker:state", "json").catch(() => null)
+    const last = await records(env).get("tracker:state", "json").catch(() => null)
     if (Number.isFinite(last?.used) && last.used >= 0 && last.balanceChecked && Date.parse(last.balanceEnd) > Date.now())
       balance = { used: last.used, limit: 5, snapshot: last.balanceChecked }
   }

@@ -1,3 +1,4 @@
+import { records } from "../_lib/records.js"
 import { verifySession, getCookie, isLiveAdmin } from "../_lib/session.js"
 import { publishedIds, removeCover } from "../_lib/covers.js"
 import { boardItems, remember, invalidate, publicCover } from "../_lib/edge.js"
@@ -16,7 +17,7 @@ async function list(kv, prefix) {
   return keys
 }
 export async function onRequest({ request, env }) {
-  const kv = env.SCENEAGB_KV
+  const kv = records(env)
   if (!kv) return fail("Board unavailable", 503)
   const requestId = new URL(request.url).searchParams.get("request")
   if (request.method === "GET" && requestId !== null) {

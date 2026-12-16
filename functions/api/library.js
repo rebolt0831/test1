@@ -1,3 +1,4 @@
+import { records } from "../_lib/records.js"
 import { verifySession, getCookie } from "../_lib/session.js"
 
 const reply = (data, status = 200) =>
@@ -25,7 +26,7 @@ async function originalLibrary(kv, id) {
 export async function onRequest({ request, env }) {
   const user = await verifySession(getCookie(request, "session"), env.SESSION_SECRET)
   if (!user?.id) return reply({}, 401)
-  const kv = env.SCENEAGB_KV
+  const kv = records(env)
   if (!kv) return reply({}, 503)
   const url = new URL(request.url)
   const unified = url.searchParams.has("unified")

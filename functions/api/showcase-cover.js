@@ -1,9 +1,10 @@
+import { records } from "../_lib/records.js"
 import { source, fromPage } from "../_lib/covers.js"
 import { boardItems, publicCover } from "../_lib/edge.js"
 import { verifySession, getCookie, isLiveAdmin } from "../_lib/session.js"
 
 export async function onRequestGet({ request, env, waitUntil }) {
-  const kv = env.SCENEAGB_KV
+  const kv = records(env)
   const params = new URL(request.url).searchParams
   const review = params.get("review")
   let post

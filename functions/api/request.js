@@ -1,3 +1,4 @@
+import { records } from "../_lib/records.js"
 // POST /api/request  (multipart form: title, message?, files[] up to 3 images)
 // Requires the Verified role. Forwards to a Discord channel webhook,
 // including any attached images.
@@ -28,7 +29,7 @@ export async function onRequestPost({ request, env }) {
   }
   if (request.headers.get("Origin") !== new URL(request.url).origin)
     return json({ error: "Invalid origin" }, 403)
-  const kv = env.SCENEAGB_KV
+  const kv = records(env)
   if (!kv) return json({ error: "Requests unavailable" }, 503)
   if (!env.DISCORD_WEBHOOK_URL) {
     return json({ error: "webhook not configured" }, 500)

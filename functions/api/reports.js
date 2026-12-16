@@ -1,3 +1,4 @@
+import { records } from "../_lib/records.js"
 import { verifySession, getCookie, isLiveAdmin } from "../_lib/session.js"
 const reply = (value, status = 200) =>
   Response.json(value, { status, headers: { "Cache-Control": "private, no-store" } })
@@ -5,7 +6,7 @@ const prefix = "broken:v1:"
 export async function onRequest({ request, env }) {
   const user = await verifySession(getCookie(request, "session"), env.SESSION_SECRET)
   if (!user) return reply({}, 401)
-  const kv = env.SCENEAGB_KV
+  const kv = records(env)
   if (!kv) return reply({}, 503)
   if (request.method === "GET") {
     if (!(await isLiveAdmin(user, env))) return reply({}, 403)

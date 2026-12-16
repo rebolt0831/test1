@@ -495,6 +495,11 @@ body[data-page="admin"]{--surface:var(--panel);--text:var(--ink);--text-muted:va
     <p id="usageStatus" role="status"></p>
     <div id="usageGrid" class="usageGrid"></div>
     <p id="usageNote"></p>
+    <section class="usageCard">
+      <strong>Cloudflare D1</strong>
+      <small id="migrationStatus" role="status"></small>
+      <div><button id="migrate" hidden>Copy and verify</button></div>
+    </section>
   </div>
   <div id="reportsPanel" hidden>
     <div class="split"><h2>Broken links</h2><button type="button" id="reloadReports">Refresh</button></div>
@@ -1070,12 +1075,57 @@ document.getElementById("tabUsage").onclick=()=>{
   document.querySelectorAll(".tab:not(#tabUsage)").forEach(el=>el.classList.remove("active"))
   for(const el of [catView,packView,document.getElementById("statsPanel")])el.style.display="none"
   loadUsage()
+  checkMigration()
 }
-document.getElementById("refreshUsage").onclick=()=>loadUsage(true)
+document.getElementById("refreshUsage").onclick=()=>{loadUsage(true);checkMigration()}
+const migrateButton=document.getElementById("migrate")
+migrateButton.onclick=()=>checkMigration(true)
+async function checkMigration(start=false){
+  if(migrateButton.disabled)return
+  const status=document.getElementById("migrationStatus")
+  migrateButton.disabled=true
+  migrateButton.hidden=true
+  status.textContent="Checking the database…"
+  try{
+    do{
+      const response=await fetch("/api/admin/migrate",{
+        method:start?"POST":"GET",cache:"no-store",headers:{"X-Sceneagb-Migration":"copy"}
+      })
+      if(!response.ok)throw Error()
+      const {phase,checked,wait}=await response.json()
+      if(phase==="unbound"){
+        status.textContent="Connect an empty production D1 database as SCENEAGB_DB and redeploy. Keep SCENEAGB_KV connected."
+        return
+      }
+      if(phase==="active"){
+        status.textContent="D1 active · "+checked+" source records checked. Original KV records retained. Keep both bindings connected."
+        if(start)loadUsage(true)
+        return
+      }
+      if(phase==="ready"||!start){
+        status.textContent=phase==="ready"?
+          "Use a new, empty database. Starting sends new library, community and tracker changes to D1 while existing records are copied and verified. Keep both bindings connected. Leave this tab open until complete.":
+          "Migration in progress · "+checked+" records checked. Resume to finish. Keep both bindings connected."
+        migrateButton.textContent=phase==="ready"?"Copy and verify":"Resume migration"
+        migrateButton.hidden=false
+        return
+      }
+      status.textContent=wait?"Waiting "+wait+" seconds for recent KV changes to settle. Keep this tab open.":
+        "Copying and verifying · "+checked+" source records checked."
+      if(wait)await new Promise(resolve=>setTimeout(resolve,wait*1000))
+    }while(start)
+  }catch{
+    status.textContent="Unable to confirm migration status. Keep both bindings connected. Check your admin login and press Refresh to resume."
+  }finally{migrateButton.disabled=false}
+}
 const freeMetrics=[["requests","Workers & Pages requests",100000],["read","KV reads",100000],
   ["write","KV writes",1000],["delete","KV deletes",1000],["list","KV list operations",1000],
   ["bytes","KV storage",1000000000]]
 let usageRead,usageReadTime=0
+function usageMetrics(cf){
+  return cf.d1Bound?[...freeMetrics,["d1Reads","D1 rows read · account",5000000],
+    ["d1Writes","D1 rows written · account",100000],["d1Bytes","D1 storage · site",500000000]]:freeMetrics
+}
 function readUsage(force=false){
   if(force||!usageRead||Date.now()-usageReadTime>60000){
     usageReadTime=Date.now()
@@ -1088,7 +1138,7 @@ function readUsage(force=false){
 }
 function showQuotaWarnings({cf,credits}){
   const banner=document.getElementById("quotaWarning")
-  const ratios=freeMetrics.map(([key,label,max])=>[label,cf[key]/max])
+  const ratios=usageMetrics(cf).map(([key,label,max])=>[label,cf[key]/max])
   if(credits?.limit)ratios.push(["Apify monthly credits",credits.used/credits.limit])
   const high=ratios.filter(([,ratio])=>ratio>=.75).sort((a,b)=>b[1]-a[1])
   banner.hidden=!high.length
@@ -1161,7 +1211,7 @@ async function loadUsage(force=false){
         (limit<=5?". Tracker keeps $1 in reserve.":". Tracker pauses above a $5 limit."),used/limit)
     }else card("Apify · monthly credits","Unavailable",credits?.failure||"No valid billing cycle returned.")
     let missing=false
-    for(const [key,name,max] of freeMetrics){
+    for(const [key,name,max] of usageMetrics(cf)){
       const label=key==="bytes"?(sample?"KV storage · site data":"KV storage · reported peak"):name
       const used=cf[key]
       if(!Number.isFinite(used)){
@@ -1170,7 +1220,7 @@ async function loadUsage(force=false){
         continue
       }
       const ratio=used/max
-      const amount=key==="bytes"?(used/1e6).toFixed(2)+" MB / 1 GB":used.toLocaleString("en-GB")+" / "+max.toLocaleString("en-GB")
+      const amount=key==="d1Bytes"?(used/1e6).toFixed(2)+" MB / 500 MB":key==="bytes"?(used/1e6).toFixed(2)+" MB / 1 GB":used.toLocaleString("en-GB")+" / "+max.toLocaleString("en-GB")
       const extra=key==="requests"?" · "+cf.pages+" Pages + "+cf.workers+" Workers":
         key==="bytes"&&sample?" · Measured "+new Date(sample.time).toUTCString():""
       card(label,amount,(ratio>0&&ratio<.001?"<0.1":(ratio*100).toFixed(1))+"% of free allowance used"+extra,ratio)

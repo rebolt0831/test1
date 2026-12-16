@@ -1,3 +1,4 @@
+import { records } from "../_lib/records.js"
 import { imageData, source, removeCover } from "../_lib/covers.js"
 const issuer = "https://token.actions.githubusercontent.com"
 const workflow = "rebolt0831/test1/.github/workflows/showcase.yml@refs/heads/main"
@@ -108,13 +109,14 @@ function candidate(row, start, now, platform) {
 export async function onRequestPost({ request, env }) {
   if (!(await scheduled(request))) return new Response("Forbidden", { status: 403 })
   const params = new URL(request.url).searchParams
-  if (params.has("covers")) return repairCovers(env.SCENEAGB_KV, request, params.get("covers"))
+  if (params.has("covers")) return repairCovers(records(env), request, params.get("covers"))
   if (!env.APIFY_TOKEN) return new Response("Awaiting Apify configuration")
   return check(env)
 }
 
 // The scheduled runner can retrieve covers when the platform returns no image to Pages.
 async function repairCovers(kv, request, id) {
+  if (!id && kv.pruneExpired) await kv.pruneExpired()
   const published = ((await kv.get("community:v1", "json")) || [])
     .filter((item) => item.type === "edit")
     .map((item) => source(item.url))
@@ -165,7 +167,7 @@ async function repairCovers(kv, request, id) {
 }
 
 export async function check(env) {
-  const kv = env.SCENEAGB_KV
+  const kv = records(env)
   const now = Date.now()
   const state = (await kv.get("tracker:state", "json")) || { start: now }
   const reserved = await kv.get("tracker:reservation", "json")
