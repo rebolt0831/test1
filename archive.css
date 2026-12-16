@@ -773,6 +773,11 @@ h2 {
 .showcaseGrid .watchFallback {
   color: var(--gold);
 }
+.showfilm .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 .showcaseGrid .showfilm .title {
   overflow-wrap: anywhere;
 }
