@@ -3,6 +3,8 @@
 // Falls back to the static packs.json (and empty categories) if KV is empty
 // or the KV binding hasn't been set up yet.
 
+import { catalogue } from "../_lib/edge.js"
+
 export async function onRequestGet({ request, env }) {
   let packs = null;
   let categories = [];
@@ -10,9 +12,7 @@ export async function onRequestGet({ request, env }) {
 
   try {
     if (env.SCENEAGB_KV) {
-      packs = await env.SCENEAGB_KV.get("packs", "json");
-      categories = (await env.SCENEAGB_KV.get("categories", "json")) || [];
-      version = parseInt((await env.SCENEAGB_KV.get("site-version")) || "0", 10);
+      ({ packs, categories = [], version } = await catalogue(request, env.SCENEAGB_KV));
     }
   } catch (e) {
     // KV not bound — fall through to static file

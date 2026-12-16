@@ -3,6 +3,8 @@ const libraryKey = "sceneagb-unified-library"
 const scopedId = (id) => (exclusive ? "x:" : "m:") + id
 let cloud,
   syncTimer,
+  batchStarted = 0,
+  nextSave = 0,
   sending = false,
   syncText = "Saved on this browser"
 function localData(key) {
@@ -15,7 +17,7 @@ function localData(key) {
 function snapshot() {
   return {
     fav: [...fav],
-    history: historyList,
+    history: [...historyList],
     following: [...following],
     collections: collections.map((c) => ({ name: c.name, ids: [...c.ids] })),
   }
@@ -127,12 +129,28 @@ function persist() {
   cloud.pending = snapshot()
   cacheLibrary()
   statusText("Syncing…")
-  if (!sending && !syncTimer) pushLibrary()
+  if (!sending) scheduleSave()
+}
+function scheduleSave() {
+  const now = Date.now()
+  if (!batchStarted) batchStarted = now
+  clearTimeout(syncTimer)
+  // Group rapid changes, without indefinitely delaying an active editor.
+  const due = Math.max(nextSave, Math.min(now + 1200, batchStarted + 4000))
+  syncTimer = setTimeout(pushLibrary, Math.max(0, due - now))
 }
 async function pushLibrary() {
   if (!cloud?.pending || sending) return
-  sending = true
+  clearTimeout(syncTimer)
+  batchStarted = 0
   const sent = cloud.pending
+  if (JSON.stringify(sent) === JSON.stringify(cloud.data)) {
+    delete cloud.pending
+    cacheLibrary()
+    statusText("Synced with Discord · " + me.username)
+    return
+  }
+  sending = true
   let retry = true
   try {
     const res = await fetch(libraryURL, {
@@ -163,11 +181,8 @@ async function pushLibrary() {
     say(syncText)
   } finally {
     sending = false
-    if (retry)
-      syncTimer = setTimeout(() => {
-        syncTimer = null
-        pushLibrary()
-      }, 1100)
+    nextSave = Date.now() + 1100
+    if (retry && cloud.pending) scheduleSave()
   }
 }
 function importLibrary() {
@@ -178,9 +193,18 @@ function importLibrary() {
   library()
 }
 window.addEventListener("online", () => pushLibrary())
+window.addEventListener("pagehide", flushLibrary)
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) flushLibrary()
+})
+function flushLibrary() {
+  if (Date.now() >= nextSave) pushLibrary()
+}
 
+let refreshingLibrary = false
 async function refreshLibrary() {
-  if (!cloud || cloud.pending || sending || location.hash !== "#library") return
+  if (!cloud || cloud.pending || sending || refreshingLibrary || location.hash !== "#library") return
+  refreshingLibrary = true
   try {
     const res = await fetch(libraryURL, { cache: "no-store" })
     if (!res.ok) throw Error()
@@ -196,6 +220,8 @@ async function refreshLibrary() {
     statusText("Synced with Discord · " + me.username)
   } catch {
     statusText("Sync unavailable · Reload to retry")
+  } finally {
+    refreshingLibrary = false
   }
 }
 window.addEventListener("hashchange", refreshLibrary)

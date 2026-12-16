@@ -1,7 +1,8 @@
 import { source, fromPage } from "../_lib/covers.js"
+import { boardItems, publicCover } from "../_lib/edge.js"
 import { verifySession, getCookie, isLiveAdmin } from "../_lib/session.js"
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   const kv = env.SCENEAGB_KV
   const params = new URL(request.url).searchParams
   const review = params.get("review")
@@ -14,10 +15,16 @@ export async function onRequestGet({ request, env }) {
     if (raw && raw !== "seen") post = source(JSON.parse(raw).url)
     if (post?.id !== review) return new Response(null, { status: 404 })
   } else {
-    const items = await kv.get("community:v1", "json")
+    const items = await boardItems(request, kv)
     post = source(items?.find((item) => item.type === "edit" && item.id === params.get("id"))?.url)
   }
   if (!post) return new Response(null, { status: 404 })
+  // Only reuse public images after checking that this entry still links to the post.
+  const edge = !review && await publicCover(request, post.id).catch(() => null)
+  if (edge) {
+    const hit = await edge.cache.match(edge.key).catch(() => null)
+    if (hit) return hit
+  }
   const key = "cover:" + post.id
   const cached = await kv.getWithMetadata(key, "arrayBuffer")
   let image = cached.value && { bytes: cached.value, type: cached.metadata.type }
@@ -37,11 +44,13 @@ export async function onRequestGet({ request, env }) {
         })
         .catch(() => {})
   }
-  return new Response(image.bytes, {
+  const response = new Response(image.bytes, {
     headers: {
       "Content-Type": image.type,
       "Cache-Control": review ? "private, no-store" : "public, max-age=3600",
       "X-Content-Type-Options": "nosniff",
     },
   })
+  if (edge && waitUntil) waitUntil(edge.cache.put(edge.key, response.clone()).catch(() => {}))
+  return response
 }

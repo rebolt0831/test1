@@ -9,6 +9,7 @@
 //     session cookie (up to 7 days old).
 
 import { verifySession, getCookie } from "../_lib/session.js";
+import { catalogue } from "../_lib/edge.js";
 
 export async function onRequestGet({ request, env }) {
   const token = getCookie(request, "session");
@@ -30,18 +31,14 @@ export async function onRequestGet({ request, env }) {
     return json({ error: "boosters only" }, 403);
   }
 
-  let packs = [];
-  let categories = [];
   try {
-    if (env.SCENEAGB_KV) {
-      packs = (await env.SCENEAGB_KV.get("exclusive-packs", "json")) || [];
-      categories = (await env.SCENEAGB_KV.get("exclusive-categories", "json")) || [];
-    }
-  } catch (e) {}
-
-  return new Response(JSON.stringify({ packs, categories, version: Number(await env.SCENEAGB_KV?.get('site-version'))||0 }), {
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-  });
+    const data = await catalogue(request, env.SCENEAGB_KV, true);
+    return Response.json({ packs: [], categories: [], ...data }, {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  } catch {
+    return json({ error: "Catalogue unavailable" }, 503);
+  }
 }
 
 async function liveRoleCheck(payload, env) {

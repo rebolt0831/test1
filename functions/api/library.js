@@ -63,6 +63,7 @@ export async function onRequest({ request, env }) {
     collections: d.collections.map(({ name, ids }) => ({ name, ids })),
   }
   const next = { rev: current.rev + 1, data }
+  if (JSON.stringify(data) === JSON.stringify(current.data)) return reply({ rev: current.rev })
   const value = JSON.stringify(next)
   if (value.length > (unified ? 850000 : 400000)) return reply({}, 413)
   await kv.put(key, value)

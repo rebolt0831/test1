@@ -131,12 +131,19 @@ export async function onRequestPost({ request, env }) {
   const cleanCategories = cleanCats(categories);
   const cleanExclusiveCategories = cleanCats(exclusiveCategories);
 
-  await env.SCENEAGB_KV.put("packs", JSON.stringify(cleanPacks));
-  await env.SCENEAGB_KV.put("categories", JSON.stringify(cleanCategories));
-  await env.SCENEAGB_KV.put("exclusive-packs", JSON.stringify(cleanExclusivePacks));
-  await env.SCENEAGB_KV.put("exclusive-categories", JSON.stringify(cleanExclusiveCategories));
-  const newVersion = currentVersion + 1;
-  await env.SCENEAGB_KV.put("site-version", String(newVersion));
+  const records = [
+    ["packs", cleanPacks], ["categories", cleanCategories],
+    ["exclusive-packs", cleanExclusivePacks], ["exclusive-categories", cleanExclusiveCategories],
+  ];
+  const existing = await Promise.all(records.map(([key]) => env.SCENEAGB_KV.get(key)));
+  let newVersion = currentVersion;
+  for (const [index, [key, data]] of records.entries()) {
+    const value = JSON.stringify(data);
+    if (value === existing[index]) continue;
+    await env.SCENEAGB_KV.put(key, value);
+    newVersion = currentVersion + 1;
+  }
+  if (newVersion !== currentVersion) await env.SCENEAGB_KV.put("site-version", String(newVersion));
 
   return new Response(JSON.stringify({ ok: true, saved: cleanPacks.length, version: newVersion }), {
     headers: { "Content-Type": "application/json" },

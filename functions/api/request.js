@@ -3,6 +3,7 @@
 // including any attached images.
 
 import { verifySession, getCookie } from "../_lib/session.js"
+import { invalidate } from "../_lib/edge.js"
 
 const MAX_FILES = 3
 const MAX_BYTES = 5 * 1024 * 1024
@@ -93,6 +94,7 @@ export async function onRequestPost({ request, env }) {
   try {
     if (await kv.get(key)) return limit()
     await kv.put(key, JSON.stringify(entry), { metadata: summary })
+    await invalidate(request, "requests")
   } catch {
     return json({ error: "Could not publish your request. Please try again later." }, 503)
   } finally {

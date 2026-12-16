@@ -1,5 +1,6 @@
 import { verifySession, getCookie, isLiveAdmin } from "../_lib/session.js"
 import { publishedIds, removeCover } from "../_lib/covers.js"
+import { boardItems, remember, invalidate, publicCover } from "../_lib/edge.js"
 
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } })
@@ -26,25 +27,33 @@ export async function onRequest({ request, env }) {
   }
   const user = await verifySession(getCookie(request, "session"), env.SESSION_SECRET)
   const key = "community:v1"
-  const items = (await kv.get(key, "json")) || []
+  const items = (await (request.method === "GET" ? boardItems(request, kv) : kv.get(key, "json"))) || []
   const removedIds = []
   if (request.method === "GET") {
     if (new URL(request.url).searchParams.has("showcase"))
       return reply(items.filter((item) => item.type === "edit"))
-    const submitted = (await list(kv, "request:"))
+    const submitted = await remember(request, "requests", 60, async () => (await list(kv, "request:"))
       .map((key) => key.metadata)
-      .filter((item) => item?.type)
+      .filter((item) => item?.type))
     submitted.sort((a, b) => b.created - a.created)
     items.unshift(...submitted)
-    const votes = items.some((i) => i.type === "request") ? await list(kv, "vote:") : []
+    // Build the index once. Only send totals and the current user's own flag.
+    const votes = items.some((i) => i.type === "request") ? await remember(request, "votes", 30, async () => {
+      const index = Object.create(null)
+      for (const { name } of await list(kv, "vote:")) {
+        const [, id, voter] = name.split(":")
+        ;(index[id] ??= []).push(voter)
+      }
+      return index
+    }) : {}
     return reply(
       items.map((item) => {
         if (item.type !== "request") return item
-        const prefix = "vote:" + item.id + ":"
+        const voters = votes[item.id] || []
         return {
           ...item,
-          votes: votes.filter((v) => v.name.startsWith(prefix)).length,
-          mine: votes.some((v) => v.name === prefix + user?.id),
+          votes: voters.length,
+          mine: voters.includes(user?.id),
         }
       }),
     )
@@ -65,12 +74,14 @@ export async function onRequest({ request, env }) {
     const name = "vote:" + item.id + ":" + user.id
     if (body.on) await kv.put(name, "1")
     else await kv.delete(name)
+    await invalidate(request, "votes")
     return reply({ ok: true })
   }
   if (!(await isLiveAdmin(user, env))) return fail("Team only", 403)
   if (body.action === "remove" && submittedKey) {
     // Keep the daily slot occupied after moderation.
     await kv.put(submittedKey, "{}", { expirationTtl: 48 * 3600 })
+    await invalidate(request, "requests")
     return reply({ ok: true })
   }
   const previous = publishedIds(items)
@@ -112,11 +123,15 @@ export async function onRequest({ request, env }) {
   if (submittedKey) {
     const { description, ...summary } = item
     await kv.put(submittedKey, JSON.stringify(item), { metadata: summary })
+    await invalidate(request, "requests")
   } else {
     await kv.put(key, JSON.stringify(items))
+    await invalidate(request, "board")
     const current = publishedIds(items)
     for (const id of previous) {
-      if (!current.has(id)) await removeCover(kv, id).catch(() => console.warn("Cover cleanup pending", id))
+      if (current.has(id)) continue
+      await publicCover(request, id).then(({ cache, key }) => cache.delete(key)).catch(() => {})
+      await removeCover(kv, id).catch(() => console.warn("Cover cleanup pending", id))
     }
   }
   return reply({

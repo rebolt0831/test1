@@ -425,6 +425,8 @@ body[data-page="admin"]{--surface:var(--panel);--text:var(--ink);--text-muted:va
 .usageCard progress::-webkit-progress-bar{background:var(--surface-2)}
 .usageCard progress::-webkit-progress-value{background:var(--meter)}
 .usageCard progress::-moz-progress-bar{background:var(--meter)}
+#quotaWarning{border:1px solid var(--warning);border-left-width:4px;padding:14px 18px;border-radius:10px;margin:0 0 20px;background:var(--surface);font-size:13px;line-height:1.65}
+#quotaWarning strong{display:block;font:400 20px "Generic Typic",sans-serif}
 .tab,.manage-btn,.section-title,.stats-title{font:400 18px "Generic Typic",sans-serif;letter-spacing:0}
 .tab{background:var(--panel);border-radius:10px;padding:12px 18px}
 .tab.active,.btn-primary{color:var(--bg);background:var(--gold)}
@@ -487,6 +489,7 @@ body[data-page="admin"]{--surface:var(--panel);--text:var(--ink);--text-muted:va
     <button class="tab" id="tabStats">Stats</button>
     <button class="tab" id="tabUsage">Usage</button>
   </div>
+  <div id="quotaWarning" role="status" hidden></div>
   <div id="usagePanel" hidden>
     <div class="split"><h2>Account usage</h2><button id="refreshUsage">Refresh</button></div>
     <p id="usageStatus" role="status"></p>
@@ -1068,7 +1071,35 @@ document.getElementById("tabUsage").onclick=()=>{
   for(const el of [catView,packView,document.getElementById("statsPanel")])el.style.display="none"
   loadUsage()
 }
-document.getElementById("refreshUsage").onclick=loadUsage
+document.getElementById("refreshUsage").onclick=()=>loadUsage(true)
+const freeMetrics=[["requests","Workers & Pages requests",100000],["read","KV reads",100000],
+  ["write","KV writes",1000],["delete","KV deletes",1000],["list","KV list operations",1000],
+  ["bytes","KV storage",1000000000]]
+let usageRead,usageReadTime=0
+function readUsage(force=false){
+  if(force||!usageRead||Date.now()-usageReadTime>60000){
+    usageReadTime=Date.now()
+    usageRead=fetch("/api/admin/usage",{cache:"no-store"}).then(response=>{
+      if(!response.ok)throw Error()
+      return response.json()
+    }).catch(err=>{usageRead=null;throw err})
+  }
+  return usageRead
+}
+function showQuotaWarnings({cf,credits}){
+  const banner=document.getElementById("quotaWarning")
+  const ratios=freeMetrics.map(([key,label,max])=>[label,cf[key]/max])
+  if(credits?.limit)ratios.push(["Apify monthly credits",credits.used/credits.limit])
+  const high=ratios.filter(([,ratio])=>ratio>=.75).sort((a,b)=>b[1]-a[1])
+  banner.hidden=!high.length
+  banner.replaceChildren()
+  if(!high.length)return
+  const peak=high[0][1]
+  banner.style.setProperty("--warning",peak>=.9?"#ee7979":"#dda13b")
+  const title=document.createElement("strong")
+  title.textContent=peak>=1?"Allowance reached":peak>=.9?"Almost at the limit":"Usage above 75%"
+  banner.append(title,high.map(([label,ratio])=>label+" · "+Math.floor(ratio*100)+"% used").join("  /  "))
+}
 let storageSample=null
 async function measureStorage(status){
   if(storageSample && Date.now()-storageSample.time<15*60000)return storageSample
@@ -1088,7 +1119,7 @@ async function measureStorage(status){
   }
   return null
 }
-async function loadUsage(){
+async function loadUsage(force=false){
   const refresh=document.getElementById("refreshUsage")
   if(refresh.disabled)return
   const grid=document.getElementById("usageGrid"),status=document.getElementById("usageStatus"),note=document.getElementById("usageNote")
@@ -1115,11 +1146,10 @@ async function loadUsage(){
     grid.append(box)
   }
   try{
-    const response=await fetch("/api/admin/usage",{cache:"no-store"})
-    if(!response.ok)throw Error()
-    const {now,cf,credits}=await response.json()
+    const {now,cf,credits}=await readUsage(force)
     const sample=await measureStorage(status).catch(()=>null)
     if(sample)cf.bytes=sample.bytes
+    showQuotaWarnings({cf,credits})
     status.textContent="Checked "+new Date(now).toUTCString()+". Cloudflare daily limits reset at midnight UTC."
     if(credits && !credits.failure){
       const {used,limit,endAt}=credits
@@ -1130,11 +1160,9 @@ async function loadUsage(){
         "Cycle ends "+new Date(endAt).toUTCString())+
         (limit<=5?". Tracker keeps $1 in reserve.":". Tracker pauses above a $5 limit."),used/limit)
     }else card("Apify · monthly credits","Unavailable",credits?.failure||"No valid billing cycle returned.")
-    const metrics=[["requests","Workers & Pages requests",100000],["read","KV reads",100000],
-      ["write","KV writes",1000],["delete","KV deletes",1000],["list","KV list operations",1000],
-      ["bytes",sample?"KV storage · site data":"KV storage · reported peak",1000000000]]
     let missing=false
-    for(const [key,label,max] of metrics){
+    for(const [key,name,max] of freeMetrics){
+      const label=key==="bytes"?(sample?"KV storage · site data":"KV storage · reported peak"):name
       const used=cf[key]
       if(!Number.isFinite(used)){
         missing=true
@@ -1409,6 +1437,7 @@ async function init(){
   contentEditor()
   takeSnapshot()
   panel.style.display="block"
+  readUsage().then(showQuotaWarnings).catch(()=>{})
   savebar.style.display="flex"
   showCatView()
 }
