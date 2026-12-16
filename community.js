@@ -1,8 +1,8 @@
 let entries = [],
   boardVersion = 0
-async function community(data) {
+async function community(data, editsOnly = false) {
   const res = await fetch(
-    "/api/community",
+    editsOnly ? "/api/community?showcase=1" : "/api/community",
     data
       ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }
       : {},
@@ -38,7 +38,7 @@ async function loadBoard(edits) {
   const initial = entries
   renderBoard(edits, "Loading…")
   try {
-    const result = await community()
+    const result = await community(null, edits)
     if (location.hash !== route || version !== boardVersion) return
     entries =
       entries === initial

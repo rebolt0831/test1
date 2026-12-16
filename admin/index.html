@@ -1069,6 +1069,25 @@ document.getElementById("tabUsage").onclick=()=>{
   loadUsage()
 }
 document.getElementById("refreshUsage").onclick=loadUsage
+let storageSample=null
+async function measureStorage(status){
+  if(storageSample && Date.now()-storageSample.time<15*60000)return storageSample
+  let bytes=0,cursor=""
+  for(let batch=0;batch<10;batch++){
+    status.textContent="Measuring stored data · batch "+(batch+1)
+    const res=await fetch("/api/admin/usage?storage="+encodeURIComponent(cursor),{cache:"no-store"})
+    if(!res.ok)return null
+    const page=await res.json()
+    if(!Number.isFinite(page.bytes))return null
+    bytes+=page.bytes
+    if(page.next===null){
+      storageSample={bytes,time:Date.now()}
+      return storageSample
+    }
+    cursor=page.next
+  }
+  return null
+}
 async function loadUsage(){
   const refresh=document.getElementById("refreshUsage")
   if(refresh.disabled)return
@@ -1099,6 +1118,8 @@ async function loadUsage(){
     const response=await fetch("/api/admin/usage",{cache:"no-store"})
     if(!response.ok)throw Error()
     const {now,cf,credits}=await response.json()
+    const sample=await measureStorage(status).catch(()=>null)
+    if(sample)cf.bytes=sample.bytes
     status.textContent="Checked "+new Date(now).toUTCString()+". Cloudflare daily limits reset at midnight UTC."
     if(credits && !credits.failure){
       const {used,limit,endAt}=credits
@@ -1111,7 +1132,7 @@ async function loadUsage(){
     }else card("Apify · monthly credits","Unavailable",credits?.failure||"No valid billing cycle returned.")
     const metrics=[["requests","Workers & Pages requests",100000],["read","KV reads",100000],
       ["write","KV writes",1000],["delete","KV deletes",1000],["list","KV list operations",1000],
-      ["bytes","KV storage · peak today",1000000000]]
+      ["bytes",sample?"KV storage · site data":"KV storage · reported peak",1000000000]]
     let missing=false
     for(const [key,label,max] of metrics){
       const used=cf[key]
@@ -1122,9 +1143,13 @@ async function loadUsage(){
       }
       const ratio=used/max
       const amount=key==="bytes"?(used/1e6).toFixed(2)+" MB / 1 GB":used.toLocaleString("en-GB")+" / "+max.toLocaleString("en-GB")
-      card(label,amount,(ratio>0&&ratio<.001?"<0.1":(ratio*100).toFixed(1))+"% of free allowance used",ratio)
+      const extra=key==="requests"?" · "+cf.pages+" Pages + "+cf.workers+" Workers":
+        key==="bytes"&&sample?" · Measured "+new Date(sample.time).toUTCString():""
+      card(label,amount,(ratio>0&&ratio<.001?"<0.1":(ratio*100).toFixed(1))+"% of free allowance used"+extra,ratio)
     }
-    note.textContent="Cloudflare account estimates can lag. Storage shows the sum of namespace peaks and does not reset daily."+
+    note.textContent="Cloudflare estimates can lag. Storage does not reset daily. "+
+      (sample?"Site data counts stored values including thumbnails, excluding metadata. Measurements are reused for 15 minutes.":
+      "Direct measurement unavailable or over 360 keys. Cloudflare’s daily peak estimate may lag.")+
       (cf.missing?" Add CF_ACCOUNT_ID and a read-only CF_USAGE_TOKEN in Pages settings.":
       missing?" "+(cf.issues?.join(" ")||"Some data is unavailable. Check Account Analytics Read access or retry after new data arrives."):"")
   }catch{

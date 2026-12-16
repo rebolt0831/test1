@@ -29,6 +29,8 @@ export async function onRequest({ request, env }) {
   const items = (await kv.get(key, "json")) || []
   const removedIds = []
   if (request.method === "GET") {
+    if (new URL(request.url).searchParams.has("showcase"))
+      return reply(items.filter((item) => item.type === "edit"))
     const submitted = (await list(kv, "request:"))
       .map((key) => key.metadata)
       .filter((item) => item?.type)
