@@ -417,6 +417,14 @@ input::placeholder{color:var(--text-muted);}
 body[data-page="admin"]{--surface:var(--panel);--text:var(--ink);--text-muted:var(--soft);--accent:var(--gold);--surface-2:var(--bg)}
 .wrap{width:min(92%,2100px);max-width:none;padding:0 0 120px}
 .tabs{flex-wrap:wrap;margin:0 0 22px;gap:10px}
+.usageGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.usageCard{background:var(--surface);border:1px solid var(--line);padding:20px;border-radius:14px;display:grid;gap:12px}
+.usageCard strong{font:400 24px "Generic Typic",sans-serif;overflow-wrap:anywhere}
+.usageCard small,#usagePanel p{color:var(--text-muted);line-height:1.6}
+.usageCard progress{width:100%;height:8px;appearance:none;border:none;border-radius:8px;overflow:hidden;background:var(--surface-2)}
+.usageCard progress::-webkit-progress-bar{background:var(--surface-2)}
+.usageCard progress::-webkit-progress-value{background:var(--meter)}
+.usageCard progress::-moz-progress-bar{background:var(--meter)}
 .tab,.manage-btn,.section-title,.stats-title{font:400 18px "Generic Typic",sans-serif;letter-spacing:0}
 .tab{background:var(--panel);border-radius:10px;padding:12px 18px}
 .tab.active,.btn-primary{color:var(--bg);background:var(--gold)}
@@ -477,6 +485,13 @@ body[data-page="admin"]{--surface:var(--panel);--text:var(--ink);--text-muted:va
     <button class="tab" id="tabContent">Pages</button>
     <button class="tab" id="tabReports">Broken links</button>
     <button class="tab" id="tabStats">Stats</button>
+    <button class="tab" id="tabUsage">Usage</button>
+  </div>
+  <div id="usagePanel" hidden>
+    <div class="split"><h2>Account usage</h2><button id="refreshUsage">Refresh</button></div>
+    <p id="usageStatus" role="status"></p>
+    <div id="usageGrid" class="usageGrid"></div>
+    <p id="usageNote"></p>
   </div>
   <div id="reportsPanel" hidden>
     <div class="split"><h2>Broken links</h2><button type="button" id="reloadReports">Refresh</button></div>
@@ -606,6 +621,8 @@ const tabReports=document.getElementById("tabReports")
 const reportList=document.getElementById("reportList")
 const reportStatus=document.getElementById("reportStatus")
 function panelMode(mode){
+  document.getElementById("usagePanel").hidden=mode!=="usage"
+  document.getElementById("tabUsage").classList.toggle("active",mode==="usage")
   reportsPanel.hidden=mode!=="reports"
   tabReports.classList.toggle("active",!reportsPanel.hidden)
   pagePanel.hidden=mode!=="pages"
@@ -1045,6 +1062,73 @@ function uploadImage(onDone,btn){
 document.getElementById("tabMain").addEventListener("click",()=>switchTab("main"))
 document.getElementById("tabExclusive").addEventListener("click",()=>switchTab("exclusive"))
 document.getElementById("tabStats").addEventListener("click",showStatsTab)
+document.getElementById("tabUsage").onclick=()=>{
+  panelMode("usage")
+  document.querySelectorAll(".tab:not(#tabUsage)").forEach(el=>el.classList.remove("active"))
+  for(const el of [catView,packView,document.getElementById("statsPanel")])el.style.display="none"
+  loadUsage()
+}
+document.getElementById("refreshUsage").onclick=loadUsage
+async function loadUsage(){
+  const refresh=document.getElementById("refreshUsage")
+  if(refresh.disabled)return
+  const grid=document.getElementById("usageGrid"),status=document.getElementById("usageStatus"),note=document.getElementById("usageNote")
+  refresh.disabled=true
+  status.textContent="Checking Cloudflare and Apify…"
+  grid.replaceChildren()
+  note.textContent=""
+  function card(title,value,detail,ratio){
+    const box=document.createElement("div")
+    box.className="usageCard"
+    const label=document.createElement("span"),amount=document.createElement("strong"),caption=document.createElement("small")
+    label.textContent=title
+    amount.textContent=value
+    caption.textContent=detail
+    box.append(label,amount)
+    if(Number.isFinite(ratio)){
+      const bar=document.createElement("progress")
+      bar.value=Math.min(1,ratio)
+      bar.setAttribute("aria-label",title+" used")
+      bar.style.setProperty("--meter",ratio>=.9?"#ee7979":ratio>=.75?"#dda13b":"var(--gold)")
+      box.append(bar)
+    }
+    box.append(caption)
+    grid.append(box)
+  }
+  try{
+    const response=await fetch("/api/admin/usage",{cache:"no-store"})
+    if(!response.ok)throw Error()
+    const {now,cf,credits}=await response.json()
+    status.textContent="Checked "+new Date(now).toUTCString()+". Cloudflare daily limits reset at midnight UTC."
+    if(credits){
+      const {used,limit,endAt}=credits
+      const money=n=>"$"+n.toFixed(3)
+      card("Apify · monthly credits",money(Math.max(0,limit-used))+" left",
+        money(used)+" of "+money(limit)+" used · Cycle ends "+new Date(endAt).toUTCString()+
+        (limit<=5?". Tracker keeps $1 in reserve.":". Tracker pauses above a $5 limit."),used/limit)
+    }else card("Apify · monthly credits","Unavailable","Check APIFY_TOKEN and account access.")
+    const metrics=[["requests","Workers & Pages requests",100000],["read","KV reads",100000],
+      ["write","KV writes",1000],["delete","KV deletes",1000],["list","KV list operations",1000],
+      ["bytes","KV storage · peak today",1000000000]]
+    let missing=false
+    for(const [key,label,max] of metrics){
+      const used=cf[key]
+      if(!Number.isFinite(used)){
+        missing=true
+        card(label,"Unavailable","No usage figure returned.")
+        continue
+      }
+      const ratio=used/max
+      const amount=key==="bytes"?(used/1e6).toFixed(2)+" MB / 1 GB":used.toLocaleString("en-GB")+" / "+max.toLocaleString("en-GB")
+      card(label,amount,(ratio>0&&ratio<.001?"<0.1":(ratio*100).toFixed(1))+"% of free allowance used",ratio)
+    }
+    note.textContent="Cloudflare account estimates can lag. Storage shows the sum of namespace peaks and does not reset daily."+
+      (cf.missing?" Add CF_ACCOUNT_ID and a read-only CF_USAGE_TOKEN in Pages settings.":
+      missing?" Some data is unavailable. Check Account Analytics Read access or retry after new data arrives.":"")
+  }catch{
+    status.textContent="Couldn’t load usage. Check your admin session and try again."
+  }finally{refresh.disabled=false}
+}
 
 let currentStatsDays=7
 document.getElementById("backToCats").addEventListener("click",showCatView)
