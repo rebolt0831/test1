@@ -13,7 +13,24 @@ async function community(data) {
 function board() {
   loadBoard(false)
 }
+let showcasePage = 0
+function pageShowcase(step = 0) {
+  const grid = document.querySelector(".showcaseGrid")
+  if (!grid) return
+  const cards = grid.querySelectorAll(".showfilm")
+  const size = Number(getComputedStyle(grid).getPropertyValue("--cols")) * 4
+  const pages = Math.max(1, Math.ceil(cards.length / size))
+  showcasePage = Math.max(0, Math.min(pages - 1, showcasePage + step))
+  cards.forEach((card, i) => (card.hidden = Math.floor(i / size) !== showcasePage))
+  const pager = $("showcasePages")
+  pager.hidden = pages === 1
+  pager.querySelector("span").textContent = showcasePage + 1 + " / " + pages
+  pager.firstElementChild.disabled = showcasePage === 0
+  pager.lastElementChild.disabled = showcasePage === pages - 1
+}
+window.addEventListener("resize", () => pageShowcase())
 function showcase() {
+  showcasePage = 0
   loadBoard(true)
 }
 async function loadBoard(edits) {
@@ -66,7 +83,7 @@ function renderBoard(edits, message = "") {
             encodeURIComponent(a.id) +
             "&v=" +
             encodeURIComponent(a.url.split("?")[0].split("/").filter(Boolean).pop())
-          return `<article class="card showfilm"><a href="${esc(a.url)}" rel="noopener noreferrer" target="_blank" title="${esc(a.title)}">
+          return `<article class="card showfilm"><a href="${esc(a.url)}" rel="noopener noreferrer" target="_blank" aria-label="Watch ${esc(a.credit)} on ${platform}">
             <div class="art"><span class="watchFallback">Watch edit ↗</span><img loading="lazy" alt="" src="${cover}" onerror="this.remove()"><span class="badge">${platform} ↗</span></div>
             <span class="title">${esc(a.credit)}</span></a>${controls(i)}</article>`
         }
@@ -82,8 +99,9 @@ function renderBoard(edits, message = "") {
   app.innerHTML =
     hero(edits ? copy.showcaseTitle : copy.requestsTitle) +
     (edits
-      ? `<section><div class="split">${add("edit")}</div><p class="muted">${esc(copy.showcaseInfo)}</p><div class="grid showcaseGrid">${rows("edit")}</div></section>`
+      ? `<section><div class="split">${add("edit")}<div class="row" id="showcasePages" hidden><button aria-label="Previous edits" onclick="pageShowcase(-1)">←</button><span aria-live="polite"></span><button aria-label="Next edits" onclick="pageShowcase(1)">→</button></div></div><p class="muted">${esc(copy.showcaseInfo)}</p><div class="grid showcaseGrid">${rows("edit")}</div></section>`
       : `<section><div class="split"><h2>${esc(copy.soonTitle)}</h2>${add("soon")}</div><div class="community">${rows("soon")}</div></section><section><div class="split"><h2>${esc(copy.voteTitle)}</h2><div class="row">${add("request")}<button class="primary" onclick="requestForm()">+ Request a pack</button></div></div><p class="muted">${esc(copy.voteInfo)}</p><div id="votes">${rows("request")}</div></section>`)
+  if (edits) pageShowcase()
   if (edits && me.isAdmin && !message) {
     const panel = document.createElement("section")
     app.querySelector(".hero").after(panel)
@@ -153,7 +171,7 @@ function editor(type, index, clip) {
   const previous = entries[index]
   popup(
     previous ? "Edit entry" : "Publish entry",
-    `<form id="publish" class="entry"><label>Title<input name="title" required maxlength="120"></label>${type === "edit" ? `<label>Editor credit<input name="credit" required></label><label>Edit link<input name="url" type="url" required placeholder="https://"></label>` : ""}<p role="status"></p><button class="primary">${previous ? "Save changes" : "Publish"}</button></form>`,
+    `<form id="publish" class="entry">${type === "edit" ? `<label>Editor credit<input name="credit" required></label><label>Edit link<input name="url" type="url" required placeholder="https://"></label>` : `<label>Title<input name="title" required maxlength="120"></label>`}<p role="status"></p><button class="primary">${previous ? "Save changes" : "Publish"}</button></form>`,
   )
   if (previous)
     for (const field of ["title", "credit", "url"]) {
@@ -162,7 +180,6 @@ function editor(type, index, clip) {
     }
   if (clip) {
     const fields = $("publish").elements
-    fields.title.value = clip.caption.split("\n")[0].slice(0, 100) || clip.platform + " edit"
     fields.credit.value = clip.credit
     fields.url.value = clip.url
   }
@@ -180,7 +197,10 @@ function editor(type, index, clip) {
       const result = await community(data)
       if (clip) await dismissClip(clip.id).catch(() => say("Published. Dismiss the review manually."))
       if (previous) Object.assign(previous, result.entry)
-      else entries.unshift(result.entry)
+      else {
+        entries = [result.entry, ...entries.filter((item) => !result.removedIds?.includes(item.id))]
+        if (type === "edit") showcasePage = 0
+      }
       modal.close()
       if (["#requests", "#showcase"].includes(location.hash)) renderBoard(location.hash === "#showcase")
     } catch (err) {
@@ -294,7 +314,7 @@ async function reviewPanel(panel) {
       const card = document.createElement("article")
       card.className = "box"
       card.style.overflowWrap = "anywhere"
-      card.innerHTML = `<span class="title">${esc(clip.credit)}</span><small>${new Date(clip.date).toLocaleString("en-GB")}</small><p>${esc(clip.caption)}</p><div class="row"><a class="action" target="_blank" rel="noopener noreferrer" href="${esc(clip.url)}">Watch on ${esc(clip.platform)} ↗</a><button class="primary">Review</button><button class="plain">Dismiss</button></div>`
+      card.innerHTML = `<a class="reviewCover" href="${esc(clip.url)}" target="_blank" rel="noopener noreferrer"><span>Watch on ${esc(clip.platform)} ↗</span><img loading="lazy" alt="Preview by ${esc(clip.credit)}" src="/api/showcase-cover?review=${encodeURIComponent(clip.id)}" onerror="this.remove()"></a><span class="title">${esc(clip.credit)}</span><small>${new Date(clip.date).toLocaleString("en-GB")}</small><p>${esc(clip.caption)}</p><div class="row"><a class="action" target="_blank" rel="noopener noreferrer" href="${esc(clip.url)}">Watch on ${esc(clip.platform)} ↗</a><button class="primary">Review</button><button class="plain">Dismiss</button></div>`
       const review = card.querySelector(".primary")
       if (entries.some((entry) => entry.url === clip.url)) {
         review.textContent = "Already published"

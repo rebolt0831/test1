@@ -743,6 +743,25 @@ h2 {
 .detail h1 {
   overflow-wrap: anywhere;
 }
+#showcasePages[hidden],
+.showcaseGrid [hidden] {
+  display: none;
+}
+.reviewCover {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(180px, 32vh, 340px);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.reviewCover img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: contain;
+  background: var(--bg);
+}
 .showcaseGrid .art {
   aspect-ratio: 3 / 4;
   display: grid;

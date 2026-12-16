@@ -26,6 +26,7 @@ export async function onRequest({ request, env }) {
   const user = await verifySession(getCookie(request, "session"), env.SESSION_SECRET)
   const key = "community:v1"
   const items = (await kv.get(key, "json")) || []
+  const removedIds = []
   if (request.method === "GET") {
     const submitted = (await list(kv, "request:"))
       .map((key) => key.metadata)
@@ -80,16 +81,25 @@ export async function onRequest({ request, env }) {
         .slice(0, 120)
     const entry = {
       id: editing ? item.id : crypto.randomUUID(),
-      title: clean("title"),
       type: clean("type"),
     }
-    if (!entry.title || !["soon", "request", "edit"].includes(entry.type))
-      return fail("Choose a type and title")
+    if (!["soon", "request", "edit"].includes(entry.type)) return fail("Choose a type")
     if (entry.type === "edit") {
       entry.credit = clean("credit")
       entry.url = String(body.url || "").slice(0, 1000)
       if (!entry.credit || !/^https:\/\//i.test(entry.url))
         return fail("Editor credit and HTTPS link required")
+      if (!editing) {
+        // The public grid holds four rows of six, independent of the admin's device.
+        const overflow = items.filter((other) => other.type === "edit").slice(23)
+        for (const old of overflow) {
+          removedIds.push(old.id)
+          items.splice(items.indexOf(old), 1)
+        }
+      }
+    } else {
+      entry.title = clean("title")
+      if (!entry.title) return fail("Title required")
     }
     if (!editing && items.length >= 100) return fail("Remove an older entry first")
     if (editing) Object.assign(item, entry)
@@ -101,6 +111,7 @@ export async function onRequest({ request, env }) {
   } else await kv.put(key, JSON.stringify(items))
   return reply({
     ok: true,
+    removedIds,
     entry:
       body.action === "add"
         ? { ...items[0], mine: false, votes: 0 }
