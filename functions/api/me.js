@@ -16,7 +16,8 @@ export async function onRequestGet({ request, env }) {
         inServer: !!payload.inServer,
         hasAccess: !!payload.hasAccess,
         hasExclusive: !!payload.hasExclusive,
-        isAdmin: !!payload.isAdmin,
+        isAdmin: ["owner","admin"].includes(payload.role),
+        role: payload.role || null,
       }
     : { loggedIn: false };
 

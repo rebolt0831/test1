@@ -1,10 +1,10 @@
-import { verifySession, getCookie, isLiveAdmin } from "../../_lib/session.js"
+import { verifySession, getCookie, isOwner } from "../../_lib/session.js"
 import { migrationState, migrate } from "../../_lib/records.js"
 
 export async function onRequest({request,env}) {
   const reply = (body,status=200) => Response.json(body,{status,headers:{"Cache-Control":"private, no-store"}})
   const user = await verifySession(getCookie(request,"session"),env.SESSION_SECRET)
-  if (!user || !(await isLiveAdmin(user,env))) return reply({},403)
+  if (!user || !(await isOwner(user,env))) return reply({},403)
   const db = env.SCENEAGB_DB
   const post = request.method === "POST"
   if (post && (request.headers.get("Origin") !== new URL(request.url).origin ||

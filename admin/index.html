@@ -460,6 +460,11 @@ body[data-page="admin"]{--surface:var(--panel);--text:var(--ink);--text-muted:va
 .reportedPack .title{margin:0;overflow-wrap:anywhere}
 .reportedPack input{display:block;margin-top:6px;width:100%;background:var(--bg)}
 .reportedPack output{color:var(--soft)}
+#panel [hidden],body:not([data-role="owner"]) :is(.add-cat,#delAllCats,[data-cupload],[data-cdel],.cat-card .order-btns,.cat-fields .field:has([data-cf="img"]),#catView .hint),
+body[data-role="creator"] :is(#delAllPacks,.pack-card .order-btns){display:none!important}
+#journal article{padding:18px 0;border-bottom:1px solid var(--line,#555);overflow-wrap:anywhere}
+#journal small{display:block;margin:8px 0;opacity:.78}
+#journal button{margin:6px 10px 6px 0}
 </style>
 
 </head>
@@ -488,7 +493,12 @@ body[data-page="admin"]{--surface:var(--panel);--text:var(--ink);--text-muted:va
     <button class="tab" id="tabReports">Broken links</button>
     <button class="tab" id="tabStats">Stats</button>
     <button class="tab" id="tabUsage">Usage</button>
+    <button class="tab" id="tabActivity">Activity log</button>
+    <button class="tab" id="tabBin">Recycle bin</button>
+    <button class="tab" id="tabRequests">Requests &amp; coming soon ↗</button>
+    <button class="tab" id="tabShowcase">Showcase ↗</button>
   </div>
+  <section id="journal" hidden></section>
   <div id="quotaWarning" role="status" hidden></div>
   <div id="usagePanel" hidden>
     <div class="split"><h2>Account usage</h2><button id="refreshUsage">Refresh</button></div>
@@ -628,7 +638,11 @@ const reportsPanel=document.getElementById("reportsPanel")
 const tabReports=document.getElementById("tabReports")
 const reportList=document.getElementById("reportList")
 const reportStatus=document.getElementById("reportStatus")
+let teamLevel
+const journal=document.getElementById("journal")
 function panelMode(mode){
+  journal.hidden=mode!=="journal"
+  document.querySelectorAll("#tabActivity,#tabBin").forEach(b=>b.classList.remove("active"))
   document.getElementById("usagePanel").hidden=mode!=="usage"
   document.getElementById("tabUsage").classList.toggle("active",mode==="usage")
   reportsPanel.hidden=mode!=="reports"
@@ -798,7 +812,7 @@ function renderCats(){
     const row=document.createElement("div")
     row.className="cat-card"
     row.innerHTML=`
-      <img class="cat-thumb" src="${imgSrc(c.img)}" onerror="this.style.opacity=.25">
+      <img class="cat-thumb" src="${esc(imgSrc(c.img))}" onerror="this.style.opacity=.25">
       <div class="cat-fields">
         <div class="field"><label>Name</label><input data-cf="name" data-ci="${i}" value="${esc(c.name)}"></div>
         <div class="field"><label>Thumbnail path / URL</label>
@@ -817,6 +831,7 @@ function renderCats(){
         </div>
       </div>
     `
+    if(teamLevel!=="owner")row.querySelectorAll("input").forEach(el=>el.readOnly=true)
     catList.appendChild(row)
   })
 
@@ -834,6 +849,7 @@ function renderCats(){
         </div>
       </div>
     `
+    if(teamLevel!=="owner")row.querySelectorAll("input").forEach(el=>el.readOnly=true)
     catList.appendChild(row)
   }
 
@@ -919,7 +935,7 @@ function renderPacks(){
     const card=document.createElement("div")
     card.className="pack-card"
     card.innerHTML=`
-      <img class="pack-thumb" src="${imgSrc(p.img)}" onerror="this.style.opacity=.25">
+      <img class="pack-thumb" src="${esc(imgSrc(p.img))}" onerror="this.style.opacity=.25">
       <div class="pack-fields">
         <div class="field"><label>Title</label><input data-f="title" data-i="${mi}" value="${esc(p.title||"")}" placeholder="auto from filename if empty"></div>
         <div class="field"><label>Category</label><select data-f="category" data-i="${mi}">${catOptions(p.category||"")}</select></div>
@@ -952,6 +968,12 @@ function renderPacks(){
         </div>
       </div>
     `
+    if(teamLevel==="creator"){
+      if(orig[activeTab].packs.has(p.id)){
+        card.querySelectorAll("input,select,button").forEach(el=>el.disabled=true)
+        card.querySelector(".pack-fields").textContent=p.title||p.img
+      }else card.querySelector("[data-del]").textContent="Discard draft"
+    }
     packList.appendChild(card)
   })
 
@@ -1294,7 +1316,7 @@ delAllPacksBtn.addEventListener("click",()=>{
     renderPacks()
   }else{
     delAllPacksBtn.dataset.armed="1"
-    delAllPacksBtn.textContent="click again to permanently remove "+count+" packs"
+    delAllPacksBtn.textContent="click again to move to recycle bin — "+count+" packs"
     clearTimeout(delPacksTimer)
     delPacksTimer=setTimeout(()=>{
       delete delAllPacksBtn.dataset.armed
@@ -1397,8 +1419,9 @@ document.getElementById("saveBtn").addEventListener("click",async()=>{
       }
 
       if(res.ok&&result.ok){
-        loadedVersion=result.version||loadedVersion+1
+        loadedVersion=result.version??loadedVersion+1
         takeSnapshot()
+        if(teamLevel==="creator" && currentCat!==null)renderPacks()
         saveStatus.classList.add("ok")
         saveStatus.textContent=merged
           ?`Saved ${result.saved} packs — merged with a teammate's changes, everything kept.`
@@ -1426,6 +1449,67 @@ document.getElementById("saveBtn").addEventListener("click",async()=>{
 
 /* ---------- boot ---------- */
 
+for(const name of ["Requests","Showcase"]){
+  document.getElementById("tab"+name).onclick=()=>window.open("/#"+name.toLowerCase(),"_blank","noopener")
+}
+for(const name of ["Activity","Bin"]){
+  const tab=document.getElementById("tab"+name)
+  tab.onclick=()=>{
+    panelMode("journal")
+    catView.style.display=packView.style.display=document.getElementById("statsPanel").style.display="none"
+    document.querySelectorAll(".tabs .tab").forEach(b=>b.classList.toggle("active",b===tab))
+    const bin=name==="Bin"
+    journal.innerHTML=bin?"<h2>Recycle bin</h2><p>Deleted scenepacks can be restored for 30 days. Save any changes before restoring.</p>":"<h2>Activity log</h2><p>Scenepack and category changes, newest first.</p>"
+    const list=document.createElement("div"),more=document.createElement("button")
+    journal.append(list,more)
+    let before=""
+    async function load(){
+      more.disabled=true
+      more.textContent="Loading…"
+      try{
+        const res=await fetch("/api/admin/history?before="+before+(bin?"&bin=1":""))
+        if(!res.ok)throw Error()
+        const {items,more:hasMore}=await res.json()
+        if(!before&&!items.length)list.textContent=bin?"Recycle bin is empty.":"No activity yet."
+        for(const item of items){
+          const row=document.createElement("article")
+          const date=new Date(item.stamp).toLocaleString()
+          row.innerHTML="<strong>"+esc(item.operation+" · "+item.title)+"</strong><small>"+esc(item.key+" · "+item.actor+" · "+date+(item.pending?" · Save unconfirmed":""))+"</small>"
+          if(bin){
+            row.append("Expires "+new Date(item.stamp+30*86400000).toLocaleDateString(),document.createElement("br"))
+            for(const action of ["restore","purge"]){
+              const button=document.createElement("button")
+              button.textContent=action==="restore"?"Restore":"Delete permanently"
+              button.onclick=async()=>{
+                if(!confirm(button.textContent+" “"+item.title+"”? "+(action==="restore"?"This reloads the page and discards unsaved changes.":"This cannot be undone.")))return
+                button.disabled=true
+                try{
+                  const res=await fetch("/api/admin/history",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:item.id,action,version:loadedVersion})})
+                  if(!res.ok)throw Error((await res.json()).error||"Action failed")
+                  if(action==="restore")location.reload()
+                  else row.remove()
+                }catch(e){alert(e.message);button.disabled=false}
+              }
+              row.append(button)
+            }
+          }else if(item.fields){
+            row.append("Changed "+item.fields.join(", "))
+            for(const [label,val] of [["Previous title",item.previousTitle],["Previous link",item.previousLink],["New link",item.link]]){
+              if(val)row.append(document.createElement("br"),label+" · "+val)
+            }
+          }
+          list.append(row)
+          before=item.id
+        }
+        more.hidden=!hasMore
+        more.textContent="Show older entries"
+      }catch{more.textContent="Could not load entries. Retry"}
+      more.disabled=false
+    }
+    more.onclick=load
+    load()
+  }
+}
 async function init(){
   let check
   try{
@@ -1452,6 +1536,12 @@ async function init(){
   }
 
 
+  teamLevel=check.role
+  document.body.dataset.role=teamLevel
+  for(const button of document.querySelectorAll(".tabs .tab")){
+    button.hidden=teamLevel==="creator" ? !["tabMain","tabExclusive"].includes(button.id)
+      : teamLevel!=="owner" && ["tabContent","tabUsage","tabActivity","tabBin"].includes(button.id)
+  }
   const normPack=p=>({...p,
     id:p.id||genId(),
     img:p.img||"",link:p.link||"",title:p.title||"",
@@ -1462,6 +1552,7 @@ async function init(){
 
   const res=await fetch("/api/packs")
   const mainData=await res.json()
+  if(!res.ok || !Array.isArray(mainData.packs)){gate.style.display="block";gateTitle.textContent="Reload to load the catalogue";return}
   loadedVersion=mainData.version||0
   data.main.packs.push(...(mainData.packs||[]).map(normPack))
   data.main.categories.push(...(mainData.categories||[]).map(normCat).filter(c=>c.name))
@@ -1471,6 +1562,7 @@ async function init(){
     if(!res2.ok)throw Error()
     if(res2.ok){
       const exData=await res2.json()
+      if(exData.version!==loadedVersion)throw Error()
       const exPacks=Array.isArray(exData)?exData:(exData.packs||[])
       const exCats=Array.isArray(exData)?[]:(exData.categories||[])
       data.exclusive.packs.push(...exPacks.map(normPack))
@@ -1484,10 +1576,10 @@ async function init(){
   }
 
   await contentReady
-  contentEditor()
+  if(teamLevel==="owner")contentEditor()
   takeSnapshot()
   panel.style.display="block"
-  readUsage().then(showQuotaWarnings).catch(()=>{})
+  if(teamLevel==="owner")readUsage().then(showQuotaWarnings).catch(()=>{})
   savebar.style.display="flex"
   showCatView()
 }

@@ -1,5 +1,5 @@
 import { records } from "../../_lib/records.js"
-import { verifySession, getCookie, isLiveAdmin } from "../../_lib/session.js"
+import { verifySession, getCookie, isOwner } from "../../_lib/session.js"
 
 async function readApi(url, options) {
   const controller = new AbortController()
@@ -100,7 +100,7 @@ async function apify(env) {
 export async function onRequestGet({ request, env }) {
   const headers = { "Cache-Control": "private, no-store" }
   const user = await verifySession(getCookie(request, "session"), env.SESSION_SECRET)
-  if (!user || !(await isLiveAdmin(user, env))) return new Response(null, { status: 403, headers })
+  if (!user || !(await isOwner(user, env))) return new Response(null, { status: 403, headers })
   const params = new URL(request.url).searchParams
   if (params.has("storage")) {
     const kv = env.SCENEAGB_KV

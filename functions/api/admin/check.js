@@ -3,7 +3,7 @@
 // still holds a team role. Used by the admin page on open, so removed
 // team members hit the wall immediately instead of at session expiry.
 
-import { verifySession, getCookie, isLiveAdmin } from "../../_lib/session.js";
+import { verifySession, getCookie, liveRole } from "../../_lib/session.js";
 
 export async function onRequestGet({ request, env }) {
   const token = getCookie(request, "session");
@@ -13,12 +13,12 @@ export async function onRequestGet({ request, env }) {
     return json({ ok: false, reason: "login" }, 401);
   }
 
-  const admin = await isLiveAdmin(payload, env);
+  const admin = await liveRole(payload, env);
   if (!admin) {
     return json({ ok: false, reason: "role" }, 403);
   }
 
-  return json({ ok: true, username: payload.username });
+  return json({ ok: true, role: admin, username: payload.username });
 }
 
 function json(body, status = 200) {

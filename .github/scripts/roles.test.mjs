@@ -1,0 +1,47 @@
+import {DatabaseSync} from 'node:sqlite'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {signSession,teamRole} from '../../functions/_lib/session.js'
+import {onRequestPost as save} from '../../functions/api/admin/save.js'
+import {onRequest as history} from '../../functions/api/admin/history.js'
+import {onRequest as site} from '../../functions/api/site.js'
+import {onRequestGet as check} from '../../functions/api/admin/check.js'
+new Function(fs.readFileSync('admin/index.html','utf8').split('<script>')[1].split('</script>')[0])
+const sql=new DatabaseSync(':memory:')
+const db={prepare(q){let a=[];return {bind(...args){a=args;return this},run(){return sql.prepare(q).run(...a)},first(){return sql.prepare(q).get(...a)},all(){return {results:sql.prepare(q).all(...a)}}}},batch(ss){return ss.map(s=>s.run())}}
+const kv=new Map([['site-version','1'],['packs','[]'],['categories','[]'],['exclusive-packs','[]'],['exclusive-categories','[]']])
+const env={SCENEAGB_DB:db,SCENEAGB_KV:{get(k,t){return t?JSON.parse(kv.get(k)):kv.get(k)},put(k,v){kv.set(k,v)}},SESSION_SECRET:'mock',DISCORD_GUILD_ID:'1',DISCORD_BOT_TOKEN:'mock',DISCORD_ADMIN_ROLE_IDS:'old'}
+let roles=[]
+global.fetch=async()=>Response.json({roles})
+// Run from the repository root with Node 22.13+ using an in-memory SQLite database.
+const cookie='session='+await signSession({username:'tester',id:'1',exp:Date.now()+100000,isAdmin:true},'mock')
+async function run(fn,data,status=200,path=''){
+const origin='https://example.org'
+const request=new Request(origin+'/'+path,{headers:{origin,cookie},method:data?'POST':'GET',body:data?JSON.stringify(data):undefined})
+const r=await fn({request,env}); const v=await r.json()
+assert.equal(r.status,status,JSON.stringify(v));return v}
+const owner='1217571277452349480',admin='1271935491431858278',creator='1267678045968269323'
+roles=['old'];await run(check,null,403)
+roles=[creator,owner,admin];assert.equal((await run(check)).role,'owner')
+const pack={id:'p',title:'first',img:'example',link:'https://mega.nz/old'}
+let form={baseVersion:1,packs:[pack],exclusivePacks:[{...pack,id:'e'}],categories:[],exclusiveCategories:[]}
+roles=[creator];await run(save,form);form.baseVersion++
+await run(save,{...form,packs:[]},403)
+await run(save,{...form,repair:{}},403)
+await run(save,{...form,edit:{}},403)
+await run(save,{...form,packs:[{...pack,title:'edit'}]},403)
+await run(history,null,403)
+roles=[admin];await run(save,{...form,categories:[{name:'Bad'}]},403)
+await run(site,{},403);await run(history,null,403)
+await run(save,{baseVersion:2,repair:{id:'p',link:'https://mega.nz/new'}})
+await run(save,{...form,baseVersion:3,packs:[],exclusivePacks:[]})
+roles=[owner];let items=(await run(history,null,200,'?bin')).items;assert.equal(items.length,2)
+const log=(await run(history)).items;assert.equal(log.find(e=>e.operation==='Edited').previousLink,pack.link)
+await run(history,{id:items.find(x=>x.key==='packs').id,action:'restore',version:4})
+assert.equal(JSON.parse(kv.get('packs'))[0].link,'https://mega.nz/new')
+await run(history,{id:items.find(x=>x.key==='exclusive-packs').id,action:'purge'})
+assert.equal((await run(history,null,200,'?bin')).items.length,0)
+await run(save,{...form,baseVersion:5,packs:[],exclusivePacks:[],categories:[{name:'new'}]})
+sql.exec('UPDATE pack_events SET stamp=0')
+assert.equal((await run(history,null,200,'?bin')).items.length,0)
+console.log('All role, catalogue, audit, restore, purge and expiry checks passed')

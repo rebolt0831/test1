@@ -1,3 +1,4 @@
+import { teamRole } from "../_lib/session.js";
 // GET /auth/callback?code=...&state=...
 // Discord redirects here after the user approves the login.
 
@@ -41,7 +42,7 @@ export async function onRequestGet({ request, env }) {
   // 3. Check their roles in your server
   let hasAccess = false;
   let hasExclusive = false;
-  let isAdmin = false;
+  let isAdmin = false, role = null;
   let inServer = false;
   const memberRes = await fetch(
     `https://discord.com/api/users/@me/guilds/${env.DISCORD_GUILD_ID}/member`,
@@ -55,11 +56,11 @@ export async function onRequestGet({ request, env }) {
     const parse = (v) => (v || "").split(",").map((r) => r.trim()).filter(Boolean);
     const allowedRoles = parse(env.DISCORD_ALLOWED_ROLE_IDS);       // Verified -> Request
     const exclusiveRoles = parse(env.DISCORD_EXCLUSIVE_ROLE_IDS);   // Booster  -> Exclusive
-    const adminRoles = parse(env.DISCORD_ADMIN_ROLE_IDS);           // Team     -> Admin
+    role = teamRole(roles);
     hasAccess = roles.some((r) => allowedRoles.includes(r));
     hasExclusive = roles.some((r) => exclusiveRoles.includes(r));
-    isAdmin = roles.some((r) => adminRoles.includes(r));
-    if (isAdmin) { hasAccess = true; hasExclusive = true; } // team gets everything
+    isAdmin = role === "owner" || role === "admin";
+    if (role) { hasAccess = true; hasExclusive = true; } // team gets everything
   }
 
   // 4. Sign a session cookie
@@ -72,7 +73,7 @@ export async function onRequestGet({ request, env }) {
     inServer,
     hasAccess,
     hasExclusive,
-    isAdmin,
+    isAdmin, role,
     exp: Date.now() + 1000 * 60 * 60 * 24 * 30, // 30 days
   };
   const token = await signSession(payload, env.SESSION_SECRET);

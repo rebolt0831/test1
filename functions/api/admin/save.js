@@ -1,14 +1,20 @@
-// POST /api/admin/save   { packs: [...], categories: [...] }
-// Only users whose session has isAdmin (i.e. they hold an admin role
-// in the Discord server) can write.
+import {changes,commit} from "../../_lib/journal.js";
+import { verifySession, getCookie, liveRole } from "../../_lib/session.js";
 
-import { verifySession, getCookie, isLiveAdmin } from "../../_lib/session.js";
+export async function onRequestPost(ctx) {
+  try { return await handle(ctx) }
+  catch(error) {
+    console.error("Catalogue operation failed",error.name)
+    return Response.json({error:"Could not confirm the operation. Wait a minute and reload before retrying."},{status:503})
+  }
+}
 
-export async function onRequestPost({ request, env }) {
+async function handle({ request, env }) {
   const token = getCookie(request, "session");
   const payload = await verifySession(token, env.SESSION_SECRET);
 
-  if (!payload || !(await isLiveAdmin(payload, env))) {
+  const role = await liveRole(payload,env);
+  if (!role || request.headers.get("Origin") !== new URL(request.url).origin) {
     return new Response(JSON.stringify({ error: "forbidden" }), {
       status: 403,
       headers: { "Content-Type": "application/json" },
@@ -32,6 +38,7 @@ export async function onRequestPost({ request, env }) {
     });
   }
 
+  if (role==="creator" && (body.edit || body.repair)) return Response.json({}, {status:403});
   const packs = Array.isArray(body.packs) ? body.packs : null;
   const categories = Array.isArray(body.categories) ? body.categories : null;
   const exclusivePacks = Array.isArray(body.exclusivePacks) ? body.exclusivePacks : [];
@@ -62,10 +69,10 @@ export async function onRequestPost({ request, env }) {
     const list = await env.SCENEAGB_KV.get(key, "json");
     const pack = list?.find(p => String(p.id || p.img) === id);
     if (!pack) return Response.json({error:"Pack unavailable"}, {status:404});
+    const before = {...pack};
     pack.link = link;
-    await env.SCENEAGB_KV.put(key, JSON.stringify(list));
-    await env.SCENEAGB_KV.put("site-version", String(currentVersion + 1));
-    return Response.json({ok:true, version:currentVersion+1});
+    const version = await commit(env,payload,currentVersion,[[key,list]],changes(key,[before],[pack]));
+    return Response.json({ok:true, version});
   }
 
   if (body.edit) {
@@ -81,13 +88,13 @@ export async function onRequestPost({ request, env }) {
     if (!pack) return respond("Pack unavailable. Reload and try again.",404);
     const labels = tags.split(",").map(t=>t.trim()).filter(Boolean);
     if (labels.length>10 || labels.some(t=>t.length>40)) return respond("Use up to 10 tags of 40 characters each");
+    const before = {...pack};
     Object.assign(pack,{title:title.trim(),size,link,res,tags:labels,updated:Date.now()});
-    await env.SCENEAGB_KV.put(key,JSON.stringify(list));
-    await env.SCENEAGB_KV.put("site-version",String(currentVersion+1));
-    return Response.json({pack,version:currentVersion+1});
+    const version = await commit(env,payload,currentVersion,[[key,list]],changes(key,[before],[pack]));
+    return Response.json({pack,version});
   }
 
-  if (!packs || !categories) {
+  if (!packs || !categories || !Array.isArray(body.exclusivePacks) || !Array.isArray(body.exclusiveCategories)) {
     return new Response(JSON.stringify({ error: "packs and categories must be arrays" }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
@@ -135,17 +142,37 @@ export async function onRequestPost({ request, env }) {
     ["packs", cleanPacks], ["categories", cleanCategories],
     ["exclusive-packs", cleanExclusivePacks], ["exclusive-categories", cleanExclusiveCategories],
   ];
-  const existing = await Promise.all(records.map(([key]) => env.SCENEAGB_KV.get(key)));
-  let newVersion = currentVersion;
-  for (const [index, [key, data]] of records.entries()) {
-    const value = JSON.stringify(data);
-    if (value === existing[index]) continue;
-    await env.SCENEAGB_KV.put(key, value);
-    newVersion = currentVersion + 1;
+  const writes=[], events=[];
+  for (const [key,items] of records) {
+    const isPack=key.endsWith("packs");
+    const source=({packs,categories,"exclusive-packs":exclusivePacks,"exclusive-categories":exclusiveCategories})[key];
+    const stored=await env.SCENEAGB_KV.get(key,"json") || [];
+    const before=isPack ? stored.map(cleanPack) : cleanCats(stored);
+    if (source.length!==items.length || new Set(items.map(p=>p.id)).size!==items.length)
+      return Response.json({error:"Check for incomplete items, duplicate IDs or catalogue limits."},{status:400});
+    const delta=changes(key,before,items);
+    if (!delta.length) continue;
+    if ((!isPack && role!=="owner") || (role==="creator" && delta.some(e=>e.operation!=="Added")))
+      return Response.json({error:"Insufficient permissions"},{status:403});
+    if(isPack){
+      const cats=key==="packs"?cleanCategories:cleanExclusiveCategories;
+      const valid=name=>!name || cats.some(c=>c.name===name);
+      for(const p of items){
+        const old=before.find(o=>o.id===p.id);
+        if(!old && !/^[a-zA-Z0-9_-]+$/.test(p.id))return Response.json({error:"Invalid pack ID."},{status:400});
+        if(old?.link!==p.link && (!/^https:\/\//i.test(p.link)||!URL.canParse(p.link)))
+          return Response.json({error:"Provide a valid HTTPS download link."},{status:400});
+        if(role!=="owner" && [p.category,...p.also].some(name=>!valid(name)&&![old?.category,...(old?.also||[])].includes(name)))
+          return Response.json({error:"Choose an existing category."},{status:403});
+      }
+    }
+    // Preserve original records verbatim for unchanged entries and recovery.
+    const originals=new Map(before.map((p,i)=>[p.id,stored[i]]));
+    for(const e of delta) if(e.snapshot)e.snapshot.pack=originals.get(e.id);
+    const modified=new Set(delta.filter(e=>["Added","Edited"].includes(e.operation)).map(e=>e.id));
+    writes.push([key,items.map(p=>modified.has(p.id)?p:originals.get(p.id))]);
+    events.push(...delta);
   }
-  if (newVersion !== currentVersion) await env.SCENEAGB_KV.put("site-version", String(newVersion));
-
-  return new Response(JSON.stringify({ ok: true, saved: cleanPacks.length, version: newVersion }), {
-    headers: { "Content-Type": "application/json" },
-  });
+  const version=events.length ? await commit(env,payload,currentVersion,writes,events) : currentVersion;
+  return Response.json({ok:true,saved:cleanPacks.length,version});
 }

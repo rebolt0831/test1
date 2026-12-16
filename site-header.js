@@ -154,7 +154,7 @@
       }
     })
     window.addEventListener("hashchange", () => (profile.open = false))
-    if (me.isAdmin) {
+    if (me.isAdmin || me.role) {
       const admin = document.createElement("a")
       admin.href = "/admin/"
       admin.textContent = "Admin"

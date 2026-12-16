@@ -60,31 +60,32 @@ export function getCookie(request, name) {
 }
 
 
-// Live admin check: verifies against Discord in real time when a bot token is
-// configured; otherwise falls back to the role snapshot in the session.
-export async function isLiveAdmin(payload, env) {
-  if (!payload) return false;
-  if (!env.DISCORD_BOT_TOKEN) return !!payload.isAdmin;
+// Highest matching Discord role wins. The former Team binding is intentionally ignored.
+const staff = [
+  ["owner", "1217571277452349480"],
+  ["admin", "1271935491431858278"],
+  ["creator", "1267678045968269323"],
+];
 
+export function teamRole(roles) {
+  return staff.find(([,id]) => roles.includes(id))?.[0] || null;
+}
+
+export async function liveRole(user, env) {
+  if (!user || !env.DISCORD_BOT_TOKEN || !env.DISCORD_GUILD_ID) return null;
   try {
     const r = await fetch(
-      `https://discord.com/api/v10/guilds/${env.DISCORD_GUILD_ID}/members/${payload.id}`,
+      `https://discord.com/api/v10/guilds/${env.DISCORD_GUILD_ID}/members/${user.id}`,
       { headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` } }
     );
+    return r.ok ? teamRole((await r.json()).roles || []) : null;
+  } catch { return null; }
+}
 
-    if (r.status === 404) return false; // left the server
+export async function isLiveAdmin(user, env) {
+  return ["owner","admin"].includes(await liveRole(user, env));
+}
 
-    if (!r.ok) {
-      // Discord hiccup — fall back to the session rather than locking the team out
-      return !!payload.isAdmin;
-    }
-
-    const member = await r.json();
-    const roles = member.roles || [];
-    const adminRoles = (env.DISCORD_ADMIN_ROLE_IDS || "")
-      .split(",").map((s) => s.trim()).filter(Boolean);
-    return roles.some((x) => adminRoles.includes(x));
-  } catch (e) {
-    return !!payload.isAdmin;
-  }
+export async function isOwner(user, env) {
+  return (await liveRole(user, env)) === "owner";
 }

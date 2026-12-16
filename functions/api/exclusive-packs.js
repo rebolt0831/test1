@@ -8,7 +8,7 @@
 //  2. FALLBACK (no bot token): trusts the role snapshot stored in the login
 //     session cookie (up to 7 days old).
 
-import { verifySession, getCookie } from "../_lib/session.js";
+import { verifySession, getCookie, teamRole } from "../_lib/session.js";
 import { catalogue } from "../_lib/edge.js";
 
 export async function onRequestGet({ request, env }) {
@@ -24,7 +24,7 @@ export async function onRequestGet({ request, env }) {
   if (env.DISCORD_BOT_TOKEN) {
     allowed = await liveRoleCheck(payload, env);
   } else {
-    allowed = !!payload.hasExclusive;
+    allowed = !!payload.hasExclusive && !payload.isAdmin && !payload.role;
   }
 
   if (!allowed) {
@@ -56,21 +56,21 @@ async function liveRoleCheck(payload, env) {
     if (!r.ok) {
       // Discord hiccup (rate limit / outage) — fall back to the session flag
       // rather than locking legitimate boosters out.
-      return !!payload.hasExclusive;
+      return !!payload.hasExclusive && !payload.isAdmin && !payload.role;
     }
 
     const member = await r.json();
     const roles = member.roles || [];
     const parse = (v) => (v || "").split(",").map((s) => s.trim()).filter(Boolean);
     const exclusiveRoles = parse(env.DISCORD_EXCLUSIVE_ROLE_IDS);
-    const adminRoles = parse(env.DISCORD_ADMIN_ROLE_IDS);
+
 
     return (
       roles.some((x) => exclusiveRoles.includes(x)) ||
-      roles.some((x) => adminRoles.includes(x))
+      !!teamRole(roles)
     );
   } catch (e) {
-    return !!payload.hasExclusive;
+    return !!payload.hasExclusive && !payload.isAdmin && !payload.role;
   }
 }
 

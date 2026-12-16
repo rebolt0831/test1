@@ -1,10 +1,10 @@
 // POST /api/admin/upload  (multipart form with a "file" field)
-// Admin only. Stores the image in the R2 bucket bound as SCENEAGB_R2
+// Staff only. Stores the image in the R2 bucket bound as SCENEAGB_R2
 // and returns { ok, path } where path is like "r2/1720000000-my-image.png".
 // If R2 isn't configured, returns a clear error and nothing breaks —
 // admins can still type image paths/URLs manually.
 
-import { verifySession, getCookie, isLiveAdmin } from "../../_lib/session.js";
+import { verifySession, getCookie, liveRole } from "../../_lib/session.js";
 
 const MAX_BYTES = 4 * 1024 * 1024; // 4 MB
 const ALLOWED = ["image/png", "image/jpeg", "image/gif", "image/webp"];
@@ -13,7 +13,7 @@ export async function onRequestPost({ request, env }) {
   const token = getCookie(request, "session");
   const payload = await verifySession(token, env.SESSION_SECRET);
 
-  if (!payload || !(await isLiveAdmin(payload, env))) {
+  if (request.headers.get("Origin") !== new URL(request.url).origin || !payload || !(await liveRole(payload, env))) {
     return json({ error: "forbidden" }, 403);
   }
 

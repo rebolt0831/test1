@@ -1,4 +1,4 @@
-import { verifySession, getCookie, isLiveAdmin } from "../_lib/session.js"
+import { verifySession, getCookie, isOwner } from "../_lib/session.js"
 import { remember, invalidate } from "../_lib/edge.js"
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } })
@@ -10,7 +10,7 @@ export async function onRequest({ request, env }) {
   if (request.method !== "POST" || request.headers.get("Origin") !== new URL(request.url).origin)
     return reply({}, 403)
   const user = await verifySession(getCookie(request, "session"), env.SESSION_SECRET)
-  if (!(await isLiveAdmin(user, env))) return reply({ error: "Team access required" }, 403)
+  if (!(await isOwner(user, env))) return reply({ error: "Team access required" }, 403)
   const current = await read()
   const body = await request.json()
   if (body.rev !== current.rev)
