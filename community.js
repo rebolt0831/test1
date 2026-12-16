@@ -142,10 +142,10 @@ function editor(type, index, clip) {
   const previous = entries[index]
   popup(
     previous ? "Edit entry" : "Publish entry",
-    `<form id="publish" class="entry"><label>Title<input name="title" required maxlength="120"></label>${type === "edit" ? `<label>Editor credit<input name="credit" required></label><label>Edit link<input name="url" type="url" required placeholder="https://"></label><label>Scenepack<select name="pack">${packs.map((p) => '<option value="' + esc(p.id) + '">' + esc(p.title) + "</option>").join("")}</select></label><label><input type="checkbox" name="permission" required> I have permission to feature this edit with this credit.</label>` : ""}<p role="status"></p><button class="primary">${previous ? "Save changes" : "Publish"}</button></form>`,
+    `<form id="publish" class="entry"><label>Title<input name="title" required maxlength="120"></label>${type === "edit" ? `<label>Editor credit<input name="credit" required></label><label>Edit link<input name="url" type="url" required placeholder="https://"></label>` : ""}<p role="status"></p><button class="primary">${previous ? "Save changes" : "Publish"}</button></form>`,
   )
   if (previous)
-    for (const field of ["title", "credit", "url", "pack"]) {
+    for (const field of ["title", "credit", "url"]) {
       const control = $("publish").elements.namedItem(field)
       if (control) control.value = previous[field] || ""
     }
@@ -154,7 +154,6 @@ function editor(type, index, clip) {
     fields.title.value = clip.caption.split("\n")[0].slice(0, 100) || clip.platform + " edit"
     fields.credit.value = clip.credit
     fields.url.value = clip.url
-    fields.pack.selectedIndex = -1
   }
   $("publish").onsubmit = async (e) => {
     e.preventDefault()

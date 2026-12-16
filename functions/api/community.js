@@ -87,10 +87,9 @@ export async function onRequest({ request, env }) {
       return fail("Choose a type and title")
     if (entry.type === "edit") {
       entry.credit = clean("credit")
-      entry.pack = String(body.pack || "").slice(0, 300)
       entry.url = String(body.url || "").slice(0, 1000)
-      if (!entry.credit || !entry.pack || !body.permission || !/^https:\/\//i.test(entry.url))
-        return fail("Credit, permission, pack and HTTPS link required")
+      if (!entry.credit || !/^https:\/\//i.test(entry.url))
+        return fail("Editor credit and HTTPS link required")
     }
     if (!editing && items.length >= 100) return fail("Remove an older entry first")
     if (editing) Object.assign(item, entry)
