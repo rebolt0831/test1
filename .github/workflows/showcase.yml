@@ -39,7 +39,6 @@ jobs:
           sparse-checkout: |
             .github/scripts
             functions/_lib
-            images/showcase
       - uses: actions/setup-node@v4
         with:
           node-version: 22

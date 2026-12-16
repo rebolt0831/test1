@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs"
 import { fromPage, source } from "../../functions/_lib/covers.js"
 
 async function tracker(id = "", image) {
@@ -16,9 +15,7 @@ async function tracker(id = "", image) {
   return response
 }
 
-const queue = (await (await tracker()).json()).filter(({ id, page }) =>
-  source(page)?.id === id && !["jpg", "png"].some((ext) => existsSync("images/showcase/" + id + "." + ext)),
-)
+const queue = (await (await tracker()).json()).filter(({ id, page }) => source(page)?.id === id)
 let restored = 0
 async function repair() {
   while (queue.length) {
