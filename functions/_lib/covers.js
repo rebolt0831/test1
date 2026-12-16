@@ -5,6 +5,14 @@ export function source(url) {
   if (ig) return { id: "ig-" + ig[1], page: "https://www.instagram.com/reel/" + ig[1] + "/" }
 }
 
+export function publishedIds(items) {
+  return new Set(items.filter((item) => item.type === "edit").map((item) => source(item.url)?.id).filter(Boolean))
+}
+
+export async function removeCover(kv, id) {
+  await Promise.all(["cover:", "preview:", "missing:"].map((prefix) => kv.delete(prefix + id)))
+}
+
 export async function imageData(url) {
   if (!url) return
   const u = new URL(url)

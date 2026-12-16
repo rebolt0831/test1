@@ -1,4 +1,5 @@
 import { verifySession, getCookie, isLiveAdmin } from "../_lib/session.js"
+import { publishedIds, removeCover } from "../_lib/covers.js"
 
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } })
@@ -70,6 +71,7 @@ export async function onRequest({ request, env }) {
     await kv.put(submittedKey, "{}", { expirationTtl: 48 * 3600 })
     return reply({ ok: true })
   }
+  const previous = publishedIds(items)
   if (body.action === "remove" && item) items.splice(items.indexOf(item), 1)
   else if (body.action === "promote" && item?.type === "request") item.type = "soon"
   else if (body.action === "add" || body.action === "update") {
@@ -108,7 +110,13 @@ export async function onRequest({ request, env }) {
   if (submittedKey) {
     const { description, ...summary } = item
     await kv.put(submittedKey, JSON.stringify(item), { metadata: summary })
-  } else await kv.put(key, JSON.stringify(items))
+  } else {
+    await kv.put(key, JSON.stringify(items))
+    const current = publishedIds(items)
+    for (const id of previous) {
+      if (!current.has(id)) await removeCover(kv, id).catch(() => console.warn("Cover cleanup pending", id))
+    }
+  }
   return reply({
     ok: true,
     removedIds,

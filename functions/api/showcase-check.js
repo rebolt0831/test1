@@ -1,4 +1,4 @@
-import { imageData, source } from "../_lib/covers.js"
+import { imageData, source, removeCover } from "../_lib/covers.js"
 const issuer = "https://token.actions.githubusercontent.com"
 const workflow = "rebolt0831/test1/.github/workflows/showcase.yml@refs/heads/main"
 const sources = [
@@ -148,6 +148,10 @@ async function repairCovers(kv, request, id) {
     return rows
   }
   const [covers, previews, clips] = await Promise.all(["cover:", "preview:", "tracker:clip:"].map(keys))
+  // Retry missed removals, including late writes from in-flight thumbnail requests.
+  const active = new Set([...published.map((post) => post.id), ...clips.map((key) => key.metadata?.id)])
+  const stale = covers.map((key) => key.name.slice(6)).filter((id) => !active.has(id))
+  for (const id of stale.slice(0, 3)) await removeCover(kv, id)
   const saved = new Set([...covers, ...previews].map((key) => key.name.split(":")[1]))
   const missing = new Map(published.filter((post) => !saved.has(post.id)).map((post) => [post.id, post]))
   const pending = clips.filter((key) => key.metadata && !saved.has(key.metadata.id))

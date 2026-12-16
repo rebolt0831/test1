@@ -30,7 +30,11 @@ export async function onRequestGet({ request, env }) {
         const asset = await env.ASSETS.fetch(
           new URL("/images/showcase/" + post.id + "." + ext, request.url),
         )
-        if (asset.ok && /^image\/(jpeg|png)/.test(asset.headers.get("content-type"))) return asset
+        const type = asset.headers.get("content-type")
+        if (asset.ok && /^image\/(jpeg|png)/.test(type)) {
+          image = { type, bytes: await asset.arrayBuffer() }
+          break
+        }
       }
     }
     if (!image && !(await kv.get("missing:" + post.id))) {
@@ -49,6 +53,7 @@ export async function onRequestGet({ request, env }) {
   return new Response(image.bytes, {
     headers: {
       "Content-Type": image.type,
+      "X-Cover-Storage": cached.value ? "kv" : "import",
       "Cache-Control": review ? "private, no-store" : "public, max-age=3600",
       "X-Content-Type-Options": "nosniff",
     },
