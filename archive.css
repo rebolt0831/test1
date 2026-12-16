@@ -743,8 +743,7 @@ h2 {
 .detail h1 {
   overflow-wrap: anywhere;
 }
-#showcasePages[hidden],
-.showcaseGrid [hidden] {
+.showcaseGrid:not(.editing) .row {
   display: none;
 }
 .reviewCover {
@@ -777,8 +776,29 @@ h2 {
 .showcaseGrid .showfilm .title {
   overflow-wrap: anywhere;
 }
+.showcaseGrid .showfilm {
+  display: flex;
+  flex-direction: column;
+}
+.grid.showcaseGrid .showfilm > a {
+  height: auto;
+  flex: 1;
+}
 .showcaseGrid .row {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 4px;
   margin-top: 8px;
+}
+.showcaseGrid .row button {
+  min-height: 42px;
+  padding: 6px 2px;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.showcaseToolbar button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
 }
 .showcaseGrid > .muted {
   grid-column: 1 / -1;

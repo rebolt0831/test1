@@ -13,24 +13,15 @@ async function community(data) {
 function board() {
   loadBoard(false)
 }
-let showcasePage = 0
-function pageShowcase(step = 0) {
-  const grid = document.querySelector(".showcaseGrid")
-  if (!grid) return
-  const cards = grid.querySelectorAll(".showfilm")
-  const size = Number(getComputedStyle(grid).getPropertyValue("--cols")) * 4
-  const pages = Math.max(1, Math.ceil(cards.length / size))
-  showcasePage = Math.max(0, Math.min(pages - 1, showcasePage + step))
-  cards.forEach((card, i) => (card.hidden = Math.floor(i / size) !== showcasePage))
-  const pager = $("showcasePages")
-  pager.hidden = pages === 1
-  pager.querySelector("span").textContent = showcasePage + 1 + " / " + pages
-  pager.firstElementChild.disabled = showcasePage === 0
-  pager.lastElementChild.disabled = showcasePage === pages - 1
+let editingShowcase = false
+function toggleShowcaseEdit(button) {
+  editingShowcase = !editingShowcase
+  button.textContent = editingShowcase ? "Done" : "Edit"
+  button.setAttribute("aria-pressed", String(editingShowcase))
+  $("showcaseGrid").classList.toggle("editing", editingShowcase)
 }
-window.addEventListener("resize", () => pageShowcase())
 function showcase() {
-  showcasePage = 0
+  editingShowcase = false
   loadBoard(true)
 }
 async function loadBoard(edits) {
@@ -99,12 +90,14 @@ function renderBoard(edits, message = "") {
   app.innerHTML =
     hero(edits ? copy.showcaseTitle : copy.requestsTitle) +
     (edits
-      ? `<section><div class="split">${add("edit")}<div class="row" id="showcasePages" hidden><button aria-label="Previous edits" onclick="pageShowcase(-1)">←</button><span aria-live="polite"></span><button aria-label="Next edits" onclick="pageShowcase(1)">→</button></div></div><p class="muted">${esc(copy.showcaseInfo)}</p><div class="grid showcaseGrid">${rows("edit")}</div></section>`
+      ? `<section><p class="muted">${esc(copy.showcaseInfo)}</p><div id="showcaseGrid" class="grid showcaseGrid${editingShowcase ? " editing" : ""}">${rows("edit")}</div></section>`
       : `<section><div class="split"><h2>${esc(copy.soonTitle)}</h2>${add("soon")}</div><div class="community">${rows("soon")}</div></section><section><div class="split"><h2>${esc(copy.voteTitle)}</h2><div class="row">${add("request")}<button class="primary" onclick="requestForm()">+ Request a pack</button></div></div><p class="muted">${esc(copy.voteInfo)}</p><div id="votes">${rows("request")}</div></section>`)
-  if (edits) pageShowcase()
   if (edits && me.isAdmin && !message) {
     const panel = document.createElement("section")
-    app.querySelector(".hero").after(panel)
+    const toolbar = document.createElement("div")
+    toolbar.className = "split showcaseToolbar"
+    toolbar.innerHTML = `${add("edit")}<button aria-controls="showcaseGrid" aria-pressed="${editingShowcase}" onclick="toggleShowcaseEdit(this)">${editingShowcase ? "Done" : "Edit"}</button>`
+    app.querySelector(".hero").after(toolbar, panel)
     reviewPanel(panel)
   }
 }
@@ -199,7 +192,6 @@ function editor(type, index, clip) {
       if (previous) Object.assign(previous, result.entry)
       else {
         entries = [result.entry, ...entries.filter((item) => !result.removedIds?.includes(item.id))]
-        if (type === "edit") showcasePage = 0
       }
       modal.close()
       if (["#requests", "#showcase"].includes(location.hash)) renderBoard(location.hash === "#showcase")
