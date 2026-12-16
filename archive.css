@@ -774,9 +774,12 @@ h2 {
   color: var(--gold);
 }
 .showfilm .badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 9px;
 }
 .showcaseGrid .showfilm .title {
   overflow-wrap: anywhere;

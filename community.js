@@ -14,7 +14,7 @@ function board() {
   loadBoard(false)
 }
 function showcaseIcon(platform) {
-  const svg = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="currentColor">'
+  const svg = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">'
   if (platform === "TikTok")
     return svg + '<path d="M13 2h4a5.5 5.5 0 0 0 5.5 5.5v4A9.5 9.5 0 0 1 17 9.75V16a7 7 0 1 1-7.9-6.94v4.08A3 3 0 1 0 13 16Z"/></svg>'
   if (platform === "Instagram")
@@ -83,7 +83,7 @@ function renderBoard(edits, message = "") {
             "&v=" +
             encodeURIComponent(a.url.split("?")[0].split("/").filter(Boolean).pop())
           return `<article class="card showfilm"><a href="${esc(a.url)}" rel="noopener noreferrer" target="_blank" aria-label="Watch ${esc(a.credit)} on ${platform}">
-            <div class="art"><span class="watchFallback">Watch edit ↗</span><img loading="lazy" alt="" src="${cover}" onerror="this.remove()"><span class="badge">${platform} ${showcaseIcon(platform)}</span></div>
+            <div class="art"><span class="watchFallback">Watch edit ↗</span><img loading="lazy" alt="" src="${cover}" onerror="this.remove()"><span class="badge">${showcaseIcon(platform)}</span></div>
             <span class="title">${esc(a.credit)}</span></a>${controls(i)}</article>`
         }
         if (type === "soon")
