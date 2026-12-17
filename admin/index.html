@@ -496,8 +496,6 @@ body[data-role="creator"] :is(#delAllPacks,.pack-card .order-btns){display:none!
     <button class="tab" id="tabActivity">Activity log</button>
     <button class="tab" id="tabBackups">Backups</button>
     <button class="tab" id="tabBin">Recycle bin</button>
-    <button class="tab" id="tabRequests">Requests &amp; coming soon ↗</button>
-    <button class="tab" id="tabShowcase">Showcase ↗</button>
   </div>
   <section id="backupPanel" hidden>
     <div class="split"><h2>Google Drive backups</h2><button id="backupRefresh">Refresh</button></div>
@@ -533,7 +531,6 @@ body[data-role="creator"] :is(#delAllPacks,.pack-card .order-btns){display:none!
   <div id="pagePanel" hidden>
     <h2>Website content</h2>
     <p class="muted">Edit the text and links below. Clear a field to restore its default. Use the catalogue tabs for pack details and category artwork.</p>
-    <div class="row"><a class="action" href="/#requests">Manage requests and coming soon ↗</a><a class="action" href="/#showcase">Manage showcase ↗</a></div>
     <form id="siteForm"><div class="row"><button class="primary">Save page changes</button><output role="status"></output></div></form>
   </div>
   <div id="findPanel">
@@ -1465,9 +1462,6 @@ document.getElementById("saveBtn").addEventListener("click",async()=>{
 
 /* ---------- boot ---------- */
 
-for(const name of ["Requests","Showcase"]){
-  document.getElementById("tab"+name).onclick=()=>window.open("/#"+name.toLowerCase(),"_blank","noopener")
-}
 for(const name of ["Activity","Bin"]){
   const tab=document.getElementById("tab"+name)
   tab.onclick=()=>{
