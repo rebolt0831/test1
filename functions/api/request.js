@@ -10,30 +10,38 @@ const MAX_FILES = 3
 const MAX_BYTES = 5 * 1024 * 1024
 const ALLOWED = ["image/png", "image/jpeg", "image/gif", "image/webp"]
 
-async function priorityTag(env, userId) {
-  const roles = (env.DISCORD_EXCLUSIVE_ROLE_IDS || "").split(",").map(id => id.trim()).filter(Boolean)
-  if (!roles.length || !env.DISCORD_GUILD_ID || !env.DISCORD_BOT_TOKEN) return null
-  try {
-    const headers = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN }
-    const api = "https://discord.com/api/v10"
-    const member = await fetch(`${api}/guilds/${env.DISCORD_GUILD_ID}/members/${userId}`, { headers })
-    if (!member.ok) return null
-    const current = await member.json()
-    if (!current.roles?.some(id => roles.includes(id)) && !current.premium_since) return null
-    if (/^\d+$/.test(env.DISCORD_PRIORITY_TAG_ID || "")) return env.DISCORD_PRIORITY_TAG_ID
-    // Look up the destination using the webhook token, never the bot token.
-    const hook = await fetch(env.DISCORD_WEBHOOK_URL)
-    if (!hook.ok) return null
-    const { channel_id } = await hook.json()
-    if (!/^\d+$/.test(channel_id)) return null
-    const channel = await fetch(`${api}/channels/${channel_id}`, { headers })
-    if (!channel.ok) return null
-    const tags = (await channel.json()).available_tags || []
-    return tags.find(tag => tag.name.trim().toLowerCase() === "priority")?.id ||
-      tags.find(tag => /\bpriority\b/i.test(tag.name) && !/\b(non|no|low)\b/i.test(tag.name))?.id || null
-  } catch {
+async function discord(env, path, patch) {
+  const response = await fetch("https://discord.com/api/v10/" + path, {
+    method: patch ? "PATCH" : "GET",
+    headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN, "Content-Type": "application/json" },
+    body: patch ? JSON.stringify(patch) : undefined,
+  })
+  if (!response.ok) {
+    console.warn("Discord request check failed", path.split("/")[0], response.status)
     return null
   }
+  return response.json()
+}
+
+async function isBooster(env, userId) {
+  if (!env.DISCORD_GUILD_ID || !env.DISCORD_BOT_TOKEN) return false
+  const roles = (env.DISCORD_EXCLUSIVE_ROLE_IDS || "").split(",").map(id => id.trim()).filter(Boolean)
+  const member = await discord(env, "guilds/" + env.DISCORD_GUILD_ID + "/members/" + userId).catch(() => null)
+  return Boolean(member?.premium_since || member?.roles?.some(id => roles.includes(id)))
+}
+
+const priorityTagId = "1529273003861348502"
+
+async function confirmTag(env, threadId, tag) {
+  if (!/^\d+$/.test(threadId)) return false
+  const path = "channels/" + threadId
+  const thread = await discord(env, path)
+  if (!thread || ![11,12].includes(thread.type) || thread.guild_id !== env.DISCORD_GUILD_ID) return false
+  const applied = thread.applied_tags || []
+  if (applied.includes(tag)) return true
+  if (applied.length >= 5) return false
+  const changed = await discord(env, path, { applied_tags: [...applied, tag] })
+  return Boolean(changed?.applied_tags?.includes(tag))
 }
 
 // One board slot per account per GMT calendar day. Never publish Discord IDs.
@@ -121,6 +129,7 @@ export async function onRequestPost({ request, env }) {
   const entry = { ...summary, description }
   try {
     if (await kv.get(key)) return limit()
+    if (await isBooster(env, payload.id)) summary.priority = entry.priority = true
     await kv.put(key, JSON.stringify(entry), { metadata: summary })
     await invalidate(request, "requests")
   } catch {
@@ -130,18 +139,24 @@ export async function onRequestPost({ request, env }) {
   }
   // Publish first so a webhook failure cannot cause repeat submissions.
   let sent = false
+  let tagged = false
   try {
-    const tag = await priorityTag(env, payload.id)
-    let response = await fetch(env.DISCORD_WEBHOOK_URL, { method: "POST", body: buildForm(true, tag) })
-    if (tag && [400, 403].includes(response.status))
-      response = await fetch(env.DISCORD_WEBHOOK_URL, { method: "POST", body: buildForm(true) })
-    if (response.status === 400)
-      response = await fetch(env.DISCORD_WEBHOOK_URL, { method: "POST", body: buildForm(false) })
+    const tag = entry.priority ? (env.DISCORD_PRIORITY_TAG_ID || priorityTagId) : null
+    const url = new URL(env.DISCORD_WEBHOOK_URL)
+    if (entry.priority) url.searchParams.set("wait", "true")
+    const post = (forum, id) => fetch(url.href, { method: "POST", body: buildForm(forum, id) })
+    let response = await post(true, tag)
+    if (tag && [400, 403].includes(response.status)) response = await post(true)
+    if (response.status === 400) response = await post(false)
     sent = response.ok
+    if (sent && entry.priority) {
+      const message = await response.json()
+      tagged = await confirmTag(env, message.channel_id, tag)
+    }
   } catch {
-    sent = false
+    console.warn("Discord request delivery or tag verification failed")
   }
-  return json({ ok: true, entry: { ...entry, mine: false, votes: 0 }, sent })
+  return json({ ok: true, entry: { ...entry, mine: false, votes: 0 }, sent, tagged })
 }
 
 function json(body, status = 200) {

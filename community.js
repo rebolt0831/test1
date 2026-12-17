@@ -91,7 +91,7 @@ function renderBoard(edits, message = "") {
         const details = a.hasDescription
           ? `<button class="title requestTitle" aria-expanded="false" aria-controls="description-${i}" onclick="toggleDescription(${i},this)">${esc(a.title)}</button><p id="description-${i}" class="muted" hidden aria-live="polite"></p>`
           : `<span class="title">${esc(a.title)}</span>`
-        return `<article class="box"><div class="split"><span class="label">Requested</span><button aria-pressed="${a.mine}" class="${a.mine ? "on" : ""}" onclick="vote(${i},this)">${a.mine ? "✓ Voted" : "↑ Vote"} · ${a.votes}</button></div>${details}${controls(i, true)}</article>`
+        return `<article class="box"><div class="split">${a.priority ? `<span class="priority-label">${boosterIcon} Priority</span>` : '<span class="label">Requested</span>'}<button aria-pressed="${a.mine}" class="${a.mine ? "on" : ""}" onclick="vote(${i},this)">${a.mine ? "✓ Voted" : "↑ Vote"} · ${a.votes}</button></div>${details}${controls(i, true)}</article>`
       })
       .join("") ||
     '<p class="muted">Nothing here yet.</p>'
@@ -272,9 +272,11 @@ function requestForm() {
         renderBoard(false)
       }
       say(
-        result.sent
-          ? "Request published and sent to Discord"
-          : "Request published. Discord delivery failed.",
+        !result.sent
+          ? "Request published. Discord delivery failed."
+          : result.entry.priority && !result.tagged
+            ? "Request sent. Couldn’t confirm the Priority tag on Discord."
+            : "Request published and sent to Discord",
         3500,
       )
     } catch (err) {

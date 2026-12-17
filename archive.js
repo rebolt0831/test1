@@ -444,8 +444,8 @@ function section(title, list, mode) {
     "</section>"
   )
 }
+const boosterIcon = '<svg class="boost-gem" aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M24 3 37 14V34L24 45 11 34V14Z M24 12 30 18V30L24 36 18 30V18Z M18 25 27.5 15.5 M20.5 32.5 30 23 M5 34v6m-3-3h6M43 8v6m-3-3h6"/></svg>'
 function gate(mode) {
-  const boost = '<svg class="boost-gem" aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M24 3 37 14v20L24 45 11 34V14Z M24 12l6 6v12l-6 6-6-6V18Z M18 26l11-10m-10 15 11-10"/><path d="M4 35v6m-3-3h6M42 6v6m-3-3h6"/></svg>'
   const benefits = [
     ["Booster-only scenepacks", '<path d="M3 19V5h7l2 3h9v11zM3 12h18"/>'],
     ["Priority requests", '<path d="M14 2 4 14h7l-1 8 10-12h-7z"/>'],
@@ -462,7 +462,7 @@ function gate(mode) {
   app.innerHTML = `${hero(copy.exclusiveTitle, copy.exclusiveLabel)}
   <section class="gate">
     <div class="gate-check">
-      ${boost}
+      ${boosterIcon}
       <div><h2>${esc(copy.boosterTitle)}</h2>
       <p role="status">${esc(message)}</p></div>
       <div class="gate-actions">
@@ -472,6 +472,7 @@ function gate(mode) {
         ${mode === "role" ? '<button onclick="location.reload()">Check my role again</button>' : ""}
       </div>
     </div>
+    <h3>Perks for boosting</h3>
     <ul>${benefits.map(([name, path]) => `<li>${icon(path)}${name}</li>`).join("")}</ul>
   </section>`
 }
@@ -763,7 +764,7 @@ function detail(p) {
           : "",
       )
       .join("") +
-    `<div class="tools packActions"><div class="megaAction"><button class="primary" onclick="download()">${icon('<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>')} ${p.folder ? "Open folder" : "Download"} on MEGA</button></div><button onclick="collect()">+ Collection</button><button class="share-link" onclick="copyText(location.href)">${icon('<path d="M12 15V3m-5 5 5-5 5 5M6 10H4v11h16V10h-2"/>')} Share</button></div><div class="row">Credit is required <button class="credit" title="Copy credit" onclick="copyText(copy.credit)">${esc(copy.credit)}</button></div><div class="tools"><button class="report-link" onclick="report(this)" ${reports.has(p.id) ? "disabled" : ""}>${icon('<path d="M5 21V4c5-5 9 4 15 0v11c-6 4-10-5-15 0"/>')}<span>${reports.has(p.id) ? "Reported" : "Report broken link"}</span></button></div></div></div>` +
+    `<div class="tools packActions"><div class="megaAction"><button class="primary" onclick="download()">${icon('<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>')} ${p.folder ? "Open folder" : "Download"} on MEGA</button></div><button class="share-link" onclick="collect()">${icon('<path d="M5 3h14v18l-7-6-7 6Z"/>')} Collection</button><button class="share-link" onclick="copyText(location.href)">${icon('<path d="M21 3 3 10l8 3 3 8Z M11 13 21 3"/>')} Share</button></div><div class="row">Credit is required <button class="credit" title="Copy credit" onclick="copyText(copy.credit)">${esc(copy.credit)}</button></div><div class="tools"><button class="report-link" onclick="report(this)" ${reports.has(p.id) ? "disabled" : ""}>${icon('<path d="M5 21V4c5-5 9 4 15 0v11c-6 4-10-5-15 0"/>')}<span>${reports.has(p.id) ? "Reported" : "Report broken link"}</span></button></div></div></div>` +
     section(
       esc(copy.related + " " + activeCat),
       packs.filter((a) => a.cats.includes(activeCat) && a !== p),
