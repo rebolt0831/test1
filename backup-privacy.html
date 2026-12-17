@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sceneagb Backups privacy policy</title>
+<link rel="stylesheet" href="/archive.css">
+<style>
+main{width:min(92%,720px);margin:5vh auto;padding-bottom:4rem}
+main h1,main h2{font-family:"Generic Typic",sans-serif;line-height:1.15;margin:1.2em 0 .4em}
+main h1{font-size:clamp(32px,6vw,54px)}main h2{font-size:24px}
+main p{font:17px/1.65 system-ui;color:#d4d3d1}
+main a{color:var(--gold);text-decoration:underline;text-underline-offset:4px}
+</style>
+</head>
+<body><main>
+<a href="/">sceneagb / archive</a>
+<h1>sceneagb Backups privacy policy</h1>
+<p>This policy covers the owner-operated backup service for sceneagb.</p>
+<h2>Google Drive access</h2>
+<p>The owner grants the Google Drive <code>drive.file</code> permission. The service uses file names, IDs, sizes, checksums and contents to find, create, verify, restore and delete its own backup files. It does not request access to the entire Drive.</p>
+<h2>Data and security</h2>
+<p>Backups can include Discord identifiers, libraries, requests, votes, reports, staff activity, catalogue links, settings and images. GitHub Actions processes this data from Cloudflare and encrypts file contents with AES-256-GCM before uploading to Google Drive. File names and sizes remain visible in Drive. Google authorisation credentials and the encryption key are stored as GitHub Actions secrets.</p>
+<p>During recovery GitHub Actions decrypts selected data and sends it back to Cloudflare. Cloudflare also stores backup status and file references. Google Drive data is used only for backup and recovery. It is not sold or used for advertising.</p>
+<h2>Retention and removal</h2>
+<p>Successful backup runs retain the latest 14 captures plus snapshots representing 14 days, 8 weeks and 6 months. Shared images remain while retained snapshots reference them. If jobs stop, files can remain until manually deleted.</p>
+<p>The owner can revoke access in <a href="https://myaccount.google.com/connections">Google Account connections</a>, remove the credentials from GitHub and delete the sceneagb Backups folder in Drive. Revoking access alone leaves existing files in place.</p>
+<p>For privacy questions or deletion requests, contact the site owners through <a href="https://discord.gg/HdQSnmwqVz">sceneagb Discord</a>.</p>
+<a href="/backups">← About sceneagb Backups</a>
+</main></body>
+</html>

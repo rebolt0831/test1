@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sceneagb Backups</title>
+<link rel="stylesheet" href="/archive.css">
+<style>
+main{width:min(92%,720px);margin:5vh auto;padding-bottom:4rem}
+main h1,main h2{font-family:"Generic Typic",sans-serif;line-height:1.15;margin:1.2em 0 .4em}
+main h1{font-size:clamp(32px,6vw,54px)}main h2{font-size:24px}
+main p{font:17px/1.65 system-ui;color:#d4d3d1}
+main a{color:var(--gold);text-decoration:underline;text-underline-offset:4px}
+</style>
+</head>
+<body><main>
+<a href="/">sceneagb / archive</a>
+<h1>sceneagb Backups</h1>
+<p>sceneagb Backups helps the owners of the sceneagb archive recover lost site data. It saves encrypted copies of the catalogue, thumbnails, community entries and member libraries to a Google Drive account connected by the owner.</p>
+<h2>How it works</h2>
+<p>The owner authorises Google Drive through a desktop setup tool. Scheduled and manual jobs run in GitHub Actions. They create backup files, check existing copies and remove expired copies. During recovery, the job reads selected files and restores the data to Cloudflare.</p>
+<p>Visitors can use sceneagb without connecting a Google account. Only the site owner needs to set up backups.</p>
+<a href="/backup-privacy">Read the privacy policy →</a>
+</main></body>
+</html>
