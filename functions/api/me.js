@@ -21,7 +21,7 @@ export async function onRequestGet({ request, env }) {
       }
     : { loggedIn: false };
 
-  return new Response(JSON.stringify(body), {
-    headers: { "Content-Type": "application/json", "Cache-Control": "private, no-store" },
-  });
+  const headers = { "Content-Type": "application/json", "Cache-Control": "private, no-store" };
+  if (token && !payload) headers["Set-Cookie"] = "session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
+  return new Response(JSON.stringify(body), { headers });
 }

@@ -1,3 +1,5 @@
+import {createHmac} from "node:crypto"
+import {verifySession} from "../../functions/_lib/session.js"
 import {DatabaseSync} from 'node:sqlite'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -11,6 +13,9 @@ const sql=new DatabaseSync(':memory:')
 const db={prepare(q){let a=[];return {bind(...args){a=args;return this},run(){return sql.prepare(q).run(...a)},first(){return sql.prepare(q).get(...a)},all(){return {results:sql.prepare(q).all(...a)}}}},batch(ss){return ss.map(s=>s.run())}}
 const kv=new Map([['site-version','1'],['packs','[]'],['categories','[]'],['exclusive-packs','[]'],['exclusive-categories','[]']])
 const env={SCENEAGB_DB:db,SCENEAGB_KV:{get(k,t){return t?JSON.parse(kv.get(k)):kv.get(k)},put(k,v){kv.set(k,v)}},SESSION_SECRET:'mock',DISCORD_GUILD_ID:'1',DISCORD_BOT_TOKEN:'mock',DISCORD_ADMIN_ROLE_IDS:'old'}
+const legacy=Buffer.from(JSON.stringify({id:"1",exp:Date.now()+60000,role:"owner"})).toString("base64")
+const signature=createHmac("sha256","mock").update(legacy).digest("base64")
+assert.equal(await verifySession(legacy+"."+signature,"mock"),null)
 let roles=[]
 global.fetch=async()=>Response.json({roles})
 // Run from the repository root with Node 22.13+ using an in-memory SQLite database.
@@ -44,4 +49,8 @@ assert.equal((await run(history,null,200,'?bin')).items.length,0)
 await run(save,{...form,baseVersion:5,packs:[],exclusivePacks:[],categories:[{name:'new'}]})
 sql.exec('UPDATE pack_events SET stamp=0')
 assert.equal((await run(history,null,200,'?bin')).items.length,0)
+roles=[]
+await run(check,null,403)
+await run(history,null,403)
+await run(save,form,403)
 console.log('All role, catalogue, audit, restore, purge and expiry checks passed')

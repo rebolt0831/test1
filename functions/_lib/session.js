@@ -20,9 +20,12 @@ function fromBase64(str) {
   return decodeURIComponent(escape(atob(str)));
 }
 
+// Increment to revoke all previously issued website sessions.
+const sessionVersion = 2;
+
 export async function signSession(payload, secret) {
   const key = await getKey(secret);
-  const body = toBase64(JSON.stringify(payload));
+  const body = toBase64(JSON.stringify({ ...payload, sessionVersion }));
   const sigBuf = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
   const sig = btoa(String.fromCharCode(...new Uint8Array(sigBuf)));
   return `${body}.${sig}`;
@@ -46,7 +49,7 @@ export async function verifySession(token, secret) {
     if (!valid) return null;
 
     const payload = JSON.parse(fromBase64(body));
-    if (!payload.exp || payload.exp < Date.now()) return null;
+    if (payload.sessionVersion !== sessionVersion || !payload.exp || payload.exp < Date.now()) return null;
     return payload;
   } catch (e) {
     return null;
