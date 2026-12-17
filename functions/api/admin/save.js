@@ -135,7 +135,7 @@ async function handle({ request, env }) {
     also: (Array.isArray(p.also) ? p.also : []).slice(0, 10).map((a) => String(a).slice(0, 60)),
     ...Object.fromEntries(stats.map(k=>[k,String(p[k]||"").slice(0,40)])),
     hidden: visibility.filter(k=>Array.isArray(p.hidden)&&p.hidden.includes(k)),
-    ...(Number.isSafeInteger(p.highlightedAt) && p.highlightedAt > 0 && p.highlightedAt <= Date.now() ? {highlightedAt:p.highlightedAt} : {}),
+    ...(Number.isSafeInteger(p.highlightedAt) && p.highlightedAt > 0 ? {highlightedAt:Math.min(p.highlightedAt,Date.now())} : {}),
     video: /^https:\/\//i.test(p.video||"") ? String(p.video).slice(0,1000) : "",
     updated: Number.isFinite(new Date(Number(p.updated)).getTime()) ? Number(p.updated) : 0,
     res: String(p.res || "").slice(0, 20),
@@ -178,6 +178,7 @@ async function handle({ request, env }) {
       const valid=name=>!name || cats.some(c=>c.name===name);
       for(const p of items){
         const old=before.find(o=>o.id===p.id);
+        if(role==="creator" && !old && p.highlightedAt)return Response.json({error:"Insufficient permissions"},{status:403});
         if(!old && !/^[a-zA-Z0-9_-]+$/.test(p.id))return Response.json({error:"Invalid pack ID."},{status:400});
         if(old?.link!==p.link && (!/^https:\/\//i.test(p.link)||!URL.canParse(p.link)))
           return Response.json({error:"Provide a valid HTTPS download link."},{status:400});

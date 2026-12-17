@@ -990,6 +990,7 @@ function renderPacks(){
             <input data-f="${key}" data-i="${mi}" value="${esc(p[key]||'')}" placeholder="Optional"></div>`).join('')}
           <div><label><input type="checkbox" style="width:auto" data-i="${mi}" data-f="visible" data-key="updated" ${(p.hidden||[]).includes('updated')?'':'checked'}> Last updated</label>
           <input type="date" data-i="${mi}" data-f="updated" value="${p.updated?new Date(p.updated).toISOString().slice(0,10):''}"></div>
+          ${teamLevel==="creator" ? "" : `<label><input type="checkbox" style="width:auto" data-i="${mi}" data-f="highlight" ${p.highlightedAt>Date.now()-7*86400000?"checked":""}> Recently updated · 7 days</label>`}
           <small>Untick to hide a field. Blank fields stay hidden.</small>
         </div>
         <div class="pack-actions">
@@ -1020,7 +1021,10 @@ function renderPacks(){
   packList.querySelectorAll("input,select").forEach(el=>{
     el.addEventListener("input",()=>{
       const i=+el.dataset.i, f=el.dataset.f
-      if(f==="visible"){
+      if(f==="highlight"){
+        if(el.checked)packs[i].highlightedAt=Date.now()
+        else delete packs[i].highlightedAt
+      }else if(f==="visible"){
         const keys=new Set(packs[i].hidden||[])
         if(el.checked)keys.delete(el.dataset.key)
         else keys.add(el.dataset.key)

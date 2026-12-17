@@ -62,7 +62,17 @@ assert.equal(highlighted.fps,'30')
 assert.equal(highlighted.updated,0)
 await new Promise(resolve=>setTimeout(resolve,5))
 assert.equal((await modify({highlight:true,title:'correction'})).highlightedAt,highlighted.highlightedAt)
-assert.equal((await modify({highlight:false})).highlightedAt,undefined)
+const storedPack=()=>JSON.parse(kv.get('packs'))[0]
+assert.equal(storedPack().highlightedAt,highlighted.highlightedAt)
+assert.equal((await modify({highlight:false,title:'correction'})).highlightedAt,undefined)
+assert.equal(storedPack().highlightedAt,undefined)
+const bulk=async p=>run(save,{...form,baseVersion:Number(kv.get('site-version')),categories:[{name:'new'}],packs:[p]})
+await bulk({...storedPack(),highlightedAt:highlighted.highlightedAt})
+assert.equal(storedPack().highlightedAt,highlighted.highlightedAt)
+const cleared=storedPack()
+delete cleared.highlightedAt
+await bulk(cleared)
+assert.equal(storedPack().highlightedAt,undefined)
 roles=[]
 await run(check,null,403)
 await run(history,null,403)

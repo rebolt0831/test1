@@ -25,7 +25,7 @@ export function changes(key, before, after) {
     const previous=old.get(p.id)
     if(!previous) add("Added",p)
     else {
-      const fields=Object.keys(p).filter(k=>JSON.stringify(previous[k])!==JSON.stringify(p[k]))
+      const fields=Object.keys({...previous,...p}).filter(k=>JSON.stringify(previous[k])!==JSON.stringify(p[k]))
       if(fields.length) add("Edited",p,{fields,previousTitle:previous.title || previous.name,previousLink:previous.link,link:p.link})
     }
   }
