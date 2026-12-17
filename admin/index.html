@@ -712,8 +712,9 @@ function reportCard({id,exclusive,date}){
   card.className="reportedPack"
   card.innerHTML=`<small></small><a class="title" target="_blank" rel="noopener"></a>
     <label>Download link<input required maxlength="500" type="url" name="link" placeholder="https://"></label>
-    <div class="row"><button class="primary">Save link and resolve</button>
-    <button type="button">Dismiss</button><output role="status"></output></div>`
+    <div class="row"><button type="button" name="testLink" title="Open the current link in a new tab">Test link ↗</button>
+    <button type="submit" class="primary">Save link and resolve</button>
+    <button type="button" name="dismiss">Dismiss</button><output role="status"></output></div>`
   card.querySelector("small").textContent=(exclusive?"Exclusive":"Main site")+" · Reported "+new Date(date).toLocaleString("en-GB")
   const title=card.querySelector("a")
   title.textContent=pack?.title||pack?.img||"Pack unavailable"
@@ -721,8 +722,21 @@ function reportCard({id,exclusive,date}){
   const input=card.elements.namedItem("link")
   input.value=pack?.link||""
   const buttons=card.querySelectorAll("button")
-  if(!pack){card.querySelector("label").hidden=true;buttons[0].hidden=true}
+  if(!pack){
+    card.querySelector("label").hidden=true
+    card.querySelector('[type="submit"]').hidden=true
+    card.elements.testLink.hidden=true
+  }
   const output=card.querySelector("output")
+  card.elements.testLink.onclick=()=>{
+    const link=input.value.trim()
+    if(!/^https:\/\//i.test(link)||!URL.canParse(link)){
+      output.textContent="Enter a valid HTTPS link to test."
+      return
+    }
+    output.textContent=""
+    window.open(link,"_blank","noopener,noreferrer")
+  }
   async function resolve(repair){
     buttons.forEach(button=>button.disabled=true)
     output.textContent="Saving…"
@@ -751,7 +765,7 @@ function reportCard({id,exclusive,date}){
     }
   }
   card.onsubmit=event=>{event.preventDefault();resolve(true)}
-  buttons[1].onclick=()=>resolve(false)
+  card.elements.dismiss.onclick=()=>resolve(false)
   return card
 }
 findPack.oninput=()=>{

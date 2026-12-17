@@ -445,16 +445,40 @@ function section(title, list, mode) {
   )
 }
 function gate(mode) {
+  const crown = icon('<path d="m3 6 5 5 4-7 4 7 5-5-3 11H6zM6 21h12"/>')
+  const benefits = [
+    ["Booster-only scenepacks", '<path d="M3 19V5h7l2 3h9v11zM3 12h18"/>'],
+    ["Download history", '<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v6l4 2"/>'],
+    ["Favourites and collections", '<path d="M12 21 4 13C-2 6 7 1 12 7c5-6 14-1 8 6Z"/>'],
+    ["Direct MEGA downloads", '<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>'],
+  ]
   const message =
     mode === "login"
       ? "Sign in with Discord to verify your booster status."
       : mode === "role"
         ? copy.boosterInfo
         : "We couldn’t check your access. Please try again."
-  app.innerHTML = `${hero(copy.exclusiveTitle, copy.exclusiveLabel)}
-  <section class="gate"><h2>${esc(copy.boosterTitle)}</h2><p>${esc(message)}</p><div class="row">
-  ${mode === "login" ? '<a class="action primary" href="/auth/login?redirect=/exclusive/">Verify with Discord →</a>' : '<button class="primary" onclick="location.reload()">Refresh</button>'}
-  <a class="action joinDiscord" href="${esc(copy.discordUrl)}" target="_blank" rel="noopener">Join Discord ${window.discordIcon}</a></div></section>`
+  const discord = `<a class="joinDiscord" href="${esc(copy.discordUrl)}" target="_blank" rel="noopener">${window.discordIcon} Join Discord</a>`
+  app.innerHTML = `<section class="gate">
+    <div class="gate-info">
+      <div class="gate-label"><span>${crown}</span>${esc(copy.exclusiveLabel)}</div>
+      <h1>${esc(copy.exclusiveTitle)}</h1>
+      <p>Boost the sceneagb Discord server to unlock an extra collection of Ariana Grande footage for your edits.</p>
+      <ul>${benefits.map(([name, path]) => `<li><span>${icon(path)}</span>${name}</li>`).join("")}</ul>
+    </div>
+    <div class="gate-check">
+      <div class="gate-label">Member verification</div>
+      <span class="gate-crown">${crown}</span>
+      <h2>${mode === "login" ? "Sign in to unlock" : mode === "role" ? esc(copy.boosterTitle) : "Check access again"}</h2>
+      <p role="status">${esc(message)}</p>
+      <div class="gate-actions">
+        ${mode === "login" ? `<a href="/auth/login?redirect=/exclusive/">${window.discordIcon} Sign in with Discord</a>` : ""}
+        ${mode === "error" ? '<button onclick="location.reload()">Try again</button>' : ""}
+        ${discord}
+        ${mode === "role" ? '<button onclick="location.reload()">Check my role again</button>' : ""}
+      </div>
+    </div>
+  </section>`
 }
 function icon(paths) {
   return `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`
@@ -744,7 +768,7 @@ function detail(p) {
           : "",
       )
       .join("") +
-    `<div class="tools packActions"><div class="megaAction"><button class="primary" onclick="download()">${p.folder ? "Open folder" : "Download"} on MEGA ${icon('<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>')}</button></div><button onclick="collect()">+ Collection</button><button onclick="copyText(location.href)">Share</button></div><div class="row">Credit is required <button class="credit" title="Copy credit" onclick="copyText(copy.credit)">${esc(copy.credit)}</button></div><div class="tools"><button class="report-link" onclick="report(this)" ${reports.has(p.id) ? "disabled" : ""}>${icon('<path d="M5 21V4c5-5 9 4 15 0v11c-6 4-10-5-15 0"/>')}<span>${reports.has(p.id) ? "Reported" : "Report broken link"}</span></button></div></div></div>` +
+    `<div class="tools packActions"><div class="megaAction"><button class="primary" onclick="download()">${icon('<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>')} ${p.folder ? "Open folder" : "Download"} on MEGA</button></div><button onclick="collect()">+ Collection</button><button class="share-link" onclick="copyText(location.href)">${icon('<path d="M12 15V3m-5 5 5-5 5 5M6 10H4v11h16V10h-2"/>')} Share</button></div><div class="row">Credit is required <button class="credit" title="Copy credit" onclick="copyText(copy.credit)">${esc(copy.credit)}</button></div><div class="tools"><button class="report-link" onclick="report(this)" ${reports.has(p.id) ? "disabled" : ""}>${icon('<path d="M5 21V4c5-5 9 4 15 0v11c-6 4-10-5-15 0"/>')}<span>${reports.has(p.id) ? "Reported" : "Report broken link"}</span></button></div></div></div>` +
     section(
       esc(copy.related + " " + activeCat),
       packs.filter((a) => a.cats.includes(activeCat) && a !== p),
