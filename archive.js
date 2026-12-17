@@ -744,7 +744,7 @@ function detail(p) {
           : "",
       )
       .join("") +
-    `<div class="tools packActions"><div class="megaAction"><button class="primary" onclick="download()">${p.folder ? "Open folder" : "Download"} on MEGA ${icon('<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>')}</button></div><button onclick="collect()">+ Collection</button><button onclick="copyText(location.href)">Share</button></div><div class="row">Credit is required <button class="credit" title="Copy credit" onclick="copyText(copy.credit)">${esc(copy.credit)}</button></div><div class="tools"><button onclick="report(this)" ${reports.has(p.id) ? "disabled" : ""}>${reports.has(p.id) ? "Reported" : "Report broken link"}</button></div></div></div>` +
+    `<div class="tools packActions"><div class="megaAction"><button class="primary" onclick="download()">${p.folder ? "Open folder" : "Download"} on MEGA ${icon('<path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>')}</button></div><button onclick="collect()">+ Collection</button><button onclick="copyText(location.href)">Share</button></div><div class="row">Credit is required <button class="credit" title="Copy credit" onclick="copyText(copy.credit)">${esc(copy.credit)}</button></div><div class="tools"><button class="report-link" onclick="report(this)" ${reports.has(p.id) ? "disabled" : ""}>${icon('<path d="M5 21V4c5-5 9 4 15 0v11c-6 4-10-5-15 0"/>')}<span>${reports.has(p.id) ? "Reported" : "Report broken link"}</span></button></div></div></div>` +
     section(
       esc(copy.related + " " + activeCat),
       packs.filter((a) => a.cats.includes(activeCat) && a !== p),
@@ -769,9 +769,10 @@ function download() {
 }
 async function report(button) {
   if (!verified()) return
+  const label = button.querySelector("span")
   const id = packs[current].id
   button.disabled = true
-  button.textContent = "Reporting…"
+  label.textContent = "Reporting…"
   try {
     const res = await fetch("/api/reports", {
       method: "POST",
@@ -780,11 +781,11 @@ async function report(button) {
     })
     if (!res.ok) throw Error()
     reports.add(id)
-    button.textContent = "Reported"
+    label.textContent = "Reported"
     say("Broken link reported")
   } catch {
     button.disabled = false
-    button.textContent = "Report broken link"
+    label.textContent = "Report broken link"
     say("Could not send report. Please try again.")
   }
 }

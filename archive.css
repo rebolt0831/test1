@@ -708,6 +708,7 @@ nav .on {
   }
 }
 .action.joinDiscord,
+.report-link,
 .megaAction button {
   display: inline-flex;
   align-items: center;
@@ -715,6 +716,7 @@ nav .on {
   gap: 9px;
 }
 .joinDiscord svg,
+.report-link svg,
 .megaAction svg {
   width: 17px;
   height: 17px;
