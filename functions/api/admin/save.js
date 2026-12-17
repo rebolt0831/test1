@@ -99,12 +99,6 @@ async function handle({ request, env }) {
       if (typeof edit[field] !== "string" || edit[field].length > 40) return respond("Check the optional fields.");
       pack[field] = edit[field].trim();
     }
-    if ("video" in edit) {
-      if (typeof edit.video !== "string" || edit.video.length > 1000 ||
-          (edit.video && (!/^https:\/\//i.test(edit.video) || !URL.canParse(edit.video))))
-        return respond("Enter a valid HTTPS preview URL.");
-      pack.video = edit.video;
-    }
     if (Array.isArray(edit.hidden)) pack.hidden = visibility.filter(k=>edit.hidden.includes(k));
     if ("updated" in edit) {
       if (!Number.isSafeInteger(edit.updated) || !Number.isFinite(new Date(edit.updated).getTime()))

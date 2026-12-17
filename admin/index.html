@@ -988,7 +988,6 @@ function renderPacks(){
           ${Object.entries({res:'Resolution',size:'Storage size',fps:'Frame rate',duration:'Duration',videos:'Videos',format:'Format',year:'Year'}).map(([key,label])=>`
             <div><label><input type="checkbox" style="width:auto" data-f="visible" data-key="${key}" data-i="${mi}" ${(p.hidden||[]).includes(key)?'':'checked'}> ${label}</label>
             <input data-f="${key}" data-i="${mi}" value="${esc(p[key]||'')}" placeholder="Optional"></div>`).join('')}
-          <div><label>Preview video URL</label><input data-f="video" data-i="${mi}" value="${esc(p.video||'')}" placeholder="Optional HTTPS video"></div>
           <div><label><input type="checkbox" style="width:auto" data-i="${mi}" data-f="visible" data-key="updated" ${(p.hidden||[]).includes('updated')?'':'checked'}> Last updated</label>
           <input type="date" data-i="${mi}" data-f="updated" value="${p.updated?new Date(p.updated).toISOString().slice(0,10):''}"></div>
           <small>Untick to hide a field. Blank fields stay hidden.</small>

@@ -1120,8 +1120,7 @@ function editPack() {
   $("packEditor").querySelector("p").insertAdjacentHTML("beforebegin", `
     <label class="highlight-option"><input id="highlightPack" type="checkbox" ${recentlyUpdated(pack) ? "checked" : ""}> Recently updated · 7 days</label>
     <div class="pack-stats">${stats}</div>
-    <small>Untick to hide a field. Blank fields stay hidden.</small>
-    <label>Preview video URL<input name="video" type="url" maxlength="1000" placeholder="Optional HTTPS video" value="${esc(original.video || "")}"></label>`)
+    <small>Untick to hide a field. Blank fields stay hidden.</small>`)
   $("packEditor").onsubmit = async (event) => {
     event.preventDefault()
     const form = event.target,
