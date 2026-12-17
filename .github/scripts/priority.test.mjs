@@ -44,3 +44,39 @@ for (const mode of ["regular","boost","repair","reject","denied","role"]) {
   assert.deepEqual(patches,priority && mode !== "boost" ? [{applied_tags:["99",tag]}] : [])
 }
 console.log("Priority checks passed with mocked Discord, including simulated permission denial")
+
+const stored = new Map()
+const env = {
+  SESSION_SECRET:"test", DISCORD_WEBHOOK_URL:origin+"/hook", DISCORD_GUILD_ID:"1",
+  DISCORD_BOT_TOKEN:"test", DISCORD_EXCLUSIVE_ROLE_IDS:"123",
+  SCENEAGB_KV:{get:key=>stored.get(key),put:(key,value)=>stored.set(key,value)},
+}
+let roles = ["123"]
+global.fetch = async (url,opts={}) => {
+  if (url.includes("/members/")) return Response.json({roles})
+  if (opts.method === "POST") return Response.json({channel_id:"5"})
+  return Response.json({type:11,guild_id:"1",applied_tags:[tag]})
+}
+async function submit(status) {
+  const body = new FormData()
+  body.set("title","Quota test")
+  body.set("unlimited","true")
+  const request = new Request(origin,{method:"POST",headers:{origin,cookie},body})
+  const response = await onRequestPost({env,request})
+  assert.equal(response.status,status)
+  return response.json()
+}
+await submit(200)
+await submit(429)
+roles.push("1217571277452349480")
+const first = await submit(200)
+const second = await submit(200)
+assert(first.tagged && second.tagged && second.entry.priority)
+assert.notEqual(first.entry.id,second.entry.id)
+assert.match(second.entry.id,/^daily-[0-9a-f]{64}$/)
+roles = ["1217571277452349480"]
+assert(!(await submit(200)).entry.priority)
+roles = ["1271935491431858278"]
+await submit(429)
+assert.equal(stored.size,4)
+console.log("Owner exemption, separate booster checks and role removal passed")

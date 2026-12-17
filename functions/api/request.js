@@ -3,7 +3,7 @@ import { records } from "../_lib/records.js"
 // Requires the Verified role. Forwards to a Discord channel webhook,
 // including any attached images.
 
-import { verifySession, getCookie } from "../_lib/session.js"
+import { verifySession, getCookie, teamRole } from "../_lib/session.js"
 import { invalidate } from "../_lib/edge.js"
 
 const MAX_FILES = 3
@@ -23,11 +23,15 @@ async function discord(env, path, patch) {
   return response.json()
 }
 
-async function isBooster(env, userId) {
-  if (!env.DISCORD_GUILD_ID || !env.DISCORD_BOT_TOKEN) return false
+async function requestAccess(env, userId) {
+  if (!env.DISCORD_GUILD_ID || !env.DISCORD_BOT_TOKEN) return {}
   const roles = (env.DISCORD_EXCLUSIVE_ROLE_IDS || "").split(",").map(id => id.trim()).filter(Boolean)
   const member = await discord(env, "guilds/" + env.DISCORD_GUILD_ID + "/members/" + userId).catch(() => null)
-  return Boolean(member?.premium_since || member?.roles?.some(id => roles.includes(id)))
+  const current = Array.isArray(member?.roles) ? member.roles : []
+  return {
+    unlimited: teamRole(current) === "owner",
+    priority: Boolean(member?.premium_since || current.some(id => roles.includes(id))),
+  }
 }
 
 const priorityTagId = "1529273003861348502"
@@ -44,7 +48,7 @@ async function confirmTag(env, threadId, tag) {
   return Boolean(changed?.applied_tags?.includes(tag))
 }
 
-// One board slot per account per GMT calendar day. Never publish Discord IDs.
+// Keep the board ID format for voting and moderation. Owners get a unique slot per submission.
 const pending = new Set()
 async function dailyId(id) {
   const day = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC" }).format(new Date())
@@ -118,7 +122,8 @@ export async function onRequestPost({ request, env }) {
     return out
   }
 
-  const id = await dailyId(payload.id)
+  const { unlimited, priority } = await requestAccess(env, payload.id)
+  const id = await dailyId(unlimited ? crypto.randomUUID() : payload.id)
   const key = "request:" + id
   const limit = () =>
     json({ error: "You’ve already requested a pack today. Try again after midnight GMT." }, 429)
@@ -126,10 +131,10 @@ export async function onRequestPost({ request, env }) {
   pending.add(id)
   const description = form.get("publicDescription") ? message : ""
   const summary = { id, title, type: "request", created: Date.now(), hasDescription: !!description }
+  if (priority) summary.priority = true
   const entry = { ...summary, description }
   try {
     if (await kv.get(key)) return limit()
-    if (await isBooster(env, payload.id)) summary.priority = entry.priority = true
     await kv.put(key, JSON.stringify(entry), { metadata: summary })
     await invalidate(request, "requests")
   } catch {

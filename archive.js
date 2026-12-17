@@ -450,7 +450,7 @@ function gate(mode) {
     ["Booster-only scenepacks", '<path d="M3 19V5h7l2 3h9v11zM3 12h18"/>'],
     ["Priority requests", '<path d="M14 2 4 14h7l-1 8 10-12h-7z"/>'],
     ["Early access to scenepacks", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>'],
-    ["Exclusive booster role in Discord", '<path d="m12 2 8 4v6q0 6-8 10-8-4-8-10V6zM8 12l3 3 5-6"/>'],
+    ["Exclusive booster role in Discord", '<path d="M12 3Q16 0 17 4.5Q22 5 20.5 9Q24 12 20.5 15Q22 19 17 19.5Q16 24 12 21Q8 24 7 19.5Q2 19 3.5 15Q0 12 3.5 9Q2 5 7 4.5Q8 0 12 3Z M8 12l3 3 5-6"/>'],
   ]
   const message =
     mode === "login"

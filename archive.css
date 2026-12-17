@@ -991,9 +991,11 @@ footer {
 .boost-gem {
   width: 58px;
   flex: none;
+}
+.boost-gem, .gate li svg {
   color: #c897ff;
 }
-.light .boost-gem { color: #8244bd; }
+.light .boost-gem, .light .gate li svg { color: #8244bd; }
 .gate h2 { font-size: 30px; }
 .gate p { margin: 8px 0 0; font-size: 14px; line-height: 1.6; }
 .gate-actions { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
@@ -1017,7 +1019,7 @@ footer {
   gap: 16px;
 }
 .gate li { line-height: 1.5; }
-.gate li svg { flex: none; color: var(--gold); }
+.gate li svg { flex: none; }
 @media (max-width: 960px) {
   .gate ul { grid-template-columns: 1fr 1fr; }
   .gate-check { display: grid; grid-template-columns: auto 1fr; gap: 16px; }

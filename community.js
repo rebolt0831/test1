@@ -213,7 +213,7 @@ function requestForm() {
   if (!verified()) return
   popup(
     "Request a pack",
-    `<form id="ask" class="entry"><small>One request per day. Resets at midnight GMT. Your title and description will be public and sent to Discord. Pictures go to Discord only.</small><label>Title<input name="title" required maxlength="100"></label>
+    `<form id="ask" class="entry"><small>${me.role === "owner" ? "Owners have unlimited requests." : "One request per day. Resets at midnight GMT."} Your title and description will be public and sent to Discord. Pictures go to Discord only.</small><label>Title<input name="title" required maxlength="100"></label>
  <label>Description (optional)<textarea name="publicDescription" maxlength="500"></textarea></label>
  <label>Pictures (optional)<input id="pictures" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple></label>
  <small>Up to three images, 5 MB each.</small><div class="shots" id="shots"></div><p role="status"></p><button class="primary">Send request</button></form>`,
