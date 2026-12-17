@@ -494,10 +494,24 @@ body[data-role="creator"] :is(#delAllPacks,.pack-card .order-btns){display:none!
     <button class="tab" id="tabStats">Stats</button>
     <button class="tab" id="tabUsage">Usage</button>
     <button class="tab" id="tabActivity">Activity log</button>
+    <button class="tab" id="tabBackups">Backups</button>
     <button class="tab" id="tabBin">Recycle bin</button>
     <button class="tab" id="tabRequests">Requests &amp; coming soon ↗</button>
     <button class="tab" id="tabShowcase">Showcase ↗</button>
   </div>
+  <section id="backupPanel" hidden>
+    <div class="split"><h2>Google Drive backups</h2><button id="backupRefresh">Refresh</button></div>
+    <p id="backupState" role="status"></p>
+    <button id="backupNow" disabled>Back up now</button>
+    <a class="action" href="https://github.com/rebolt0831/test1/actions/workflows/backup.yml" target="_blank" rel="noopener">View runs ↗</a>
+    <div id="restoreArea" hidden>
+      <h2>Restore a backup</h2>
+      <select aria-label="Backup time" id="backupDates"></select>
+      <p>Save edits and pause activity first. Recovery backs up the current site before replacing selected content. Matching database records are overwritten. Newer unrelated records and image files remain.</p>
+      <div id="restoreParts" class="usageGrid"></div>
+      <button id="backupRestore">Restore selected</button>
+    </div>
+  </section>
   <section id="journal" hidden></section>
   <div id="quotaWarning" role="status" hidden></div>
   <div id="usagePanel" hidden>
@@ -641,6 +655,8 @@ const reportStatus=document.getElementById("reportStatus")
 let teamLevel
 const journal=document.getElementById("journal")
 function panelMode(mode){
+  document.getElementById("backupPanel").hidden=mode!=="backups"
+  document.getElementById("tabBackups").classList.toggle("active",mode==="backups")
   journal.hidden=mode!=="journal"
   document.querySelectorAll("#tabActivity,#tabBin").forEach(b=>b.classList.remove("active"))
   document.getElementById("usagePanel").hidden=mode!=="usage"
@@ -1510,6 +1526,56 @@ for(const name of ["Activity","Bin"]){
     load()
   }
 }
+const backupEl=id=>document.getElementById(id)
+const backupParts={main:"Main packs",exclusive:"Exclusive packs",categories:"Both category lists",pages:"Page settings",images:"R2 thumbnails",libraries:"Libraries",requests:"Requests, votes and coming soon",showcase:"Showcase and previews",history:"Activity log and recycle bin",other:"Tracker and broken links"}
+const backupMessage=backupEl("backupState")
+backupEl("restoreParts").innerHTML=Object.entries({all:"Everything",...backupParts}).map(([k,v])=>'<label class="usageCard"><input style="width:auto" type="checkbox" value="'+k+'"> '+v+'</label>').join("")
+backupEl("restoreParts").onchange=e=>{
+  const all=backupEl("restoreParts").querySelector("input")
+  if(e.target===all)backupEl("restoreParts").querySelectorAll("input").forEach(i=>i.checked=all.checked)
+  else all.checked=false
+}
+async function backupStatus(){
+  backupMessage.textContent="Checking backups…"
+  try{
+    const response=await fetch("/api/admin/backups")
+    if(!response.ok)throw Error()
+    const {configured,last,status}=await response.json()
+    const busy=["queued","in_progress","waiting","pending"].includes(last)
+    backupEl("backupNow").disabled=!configured||busy
+    backupEl("restoreArea").hidden=!configured||busy||!status?.files?.length
+    backupMessage.textContent=(configured?"Latest run · "+(last||"None"):"Connect GitHub to enable controls.")+
+      (status?" · Last verified backup "+new Date(status.at).toUTCString()+" · "+(status.bytes/1048576).toFixed(1)+" MB · "+status.images+" images":" · No verified backup yet")
+    backupEl("backupDates").replaceChildren(...(status?.files||[]).map(file=>new Option(file.slice(0,4)+"-"+file.slice(4,6)+"-"+file.slice(6,8)+" "+file.slice(9,11)+":"+file.slice(11,13)+":"+file.slice(13,15)+" GMT",file)))
+  }catch{backupMessage.textContent="Cannot check backup status."}
+}
+async function dispatchBackup(restore){
+  const body={}
+  if(restore){
+    const selected=[...backupEl("restoreParts").querySelectorAll("input:checked")].map(i=>i.value)
+    if(!selected.length)return alert("Choose at least one section.")
+    body.snapshot=backupEl("backupDates").value
+    body.sections=selected.includes("all")?"all":selected.join(",")
+    body.confirm=prompt("Overwrite "+body.sections+" from "+body.snapshot+"? Type RESTORE to proceed.")
+    if(body.confirm!=="RESTORE")return
+  }
+  backupEl("backupNow").disabled=true
+  backupEl("restoreArea").hidden=true
+  try{
+    const r=await fetch("/api/admin/backups",{method:"POST",headers:{"Content-Type":"application/json","X-Backup":"owner"},body:JSON.stringify(body)})
+    if(!r.ok)throw Error()
+    backupMessage.textContent="Sent to GitHub. Refresh to check progress and confirm success."
+  }catch{backupMessage.textContent="Could not confirm dispatch. Check GitHub before retrying."}
+}
+backupEl("backupNow").onclick=()=>dispatchBackup(false)
+backupEl("backupRestore").onclick=()=>dispatchBackup(true)
+backupEl("backupRefresh").onclick=backupStatus
+backupEl("tabBackups").onclick=()=>{
+  panelMode("backups")
+  catView.style.display=packView.style.display=backupEl("statsPanel").style.display="none"
+  document.querySelectorAll(".tabs .tab").forEach(b=>b.classList.toggle("active",b.id==="tabBackups"))
+  backupStatus()
+}
 async function init(){
   let check
   try{
@@ -1540,7 +1606,7 @@ async function init(){
   document.body.dataset.role=teamLevel
   for(const button of document.querySelectorAll(".tabs .tab")){
     button.hidden=teamLevel==="creator" ? !["tabMain","tabExclusive"].includes(button.id)
-      : teamLevel!=="owner" && ["tabContent","tabUsage","tabActivity","tabBin"].includes(button.id)
+      : teamLevel!=="owner" && ["tabContent","tabUsage","tabActivity","tabBin","tabBackups"].includes(button.id)
   }
   const normPack=p=>({...p,
     id:p.id||genId(),

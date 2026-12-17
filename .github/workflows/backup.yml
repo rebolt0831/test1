@@ -1,0 +1,50 @@
+name: Sceneagb backups
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: 'Recovery filename including .agb. Leave blank to back up'
+        required: false
+        type: string
+      sections:
+        description: 'all or comma-separated section IDs from the recovery guide'
+        default: all
+        type: string
+      confirm:
+        description: 'Type RESTORE for recovery only'
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: sceneagb-drive
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main' && vars.BACKUPS_ENABLED == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --ignore-scripts --no-audit --no-fund @aws-sdk/client-s3@3.883.0
+      - run: node .github/scripts/backup.mjs
+        env:
+          DRIVE_AUTH: ${{ secrets.DRIVE_AUTH }}
+          BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
+          CF_TOKEN: ${{ secrets.BACKUP_CF_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.BACKUP_CF_ACCOUNT }}
+          KV_ID: ${{ secrets.BACKUP_KV_ID }}
+          D1_ID: ${{ secrets.BACKUP_D1_ID }}
+          R2_BUCKET: ${{ secrets.BACKUP_R2_BUCKET }}
+          R2_ACCESS: ${{ secrets.BACKUP_R2_ACCESS }}
+          R2_SECRET: ${{ secrets.BACKUP_R2_SECRET }}
+          SNAPSHOT: ${{ inputs.snapshot }}
+          SECTIONS: ${{ inputs.sections }}
+          CONFIRM: ${{ inputs.confirm }}
