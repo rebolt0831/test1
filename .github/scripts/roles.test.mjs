@@ -49,6 +49,20 @@ assert.equal((await run(history,null,200,'?bin')).items.length,0)
 await run(save,{...form,baseVersion:5,packs:[],exclusivePacks:[],categories:[{name:'new'}]})
 sql.exec('UPDATE pack_events SET stamp=0')
 assert.equal((await run(history,null,200,'?bin')).items.length,0)
+roles=[admin]
+const edit={id:'p',title:'first',link:pack.link,res:'4K',size:'1 GB',tags:'tour',fps:'30',duration:'1:00',videos:'1',format:'mp4',year:'2026',video:'https://example.org/test.mp4',hidden:['fps','updated'],updated:0}
+await run(save,{...form,baseVersion:6,categories:[{name:'new'}]})
+const modify=async changes=>(await run(save,{baseVersion:Number(kv.get('site-version')),edit:{...edit,...changes}})).pack
+assert.equal((await modify({})).highlightedAt,undefined)
+const highlighted=await modify({highlight:true})
+assert.ok(highlighted.highlightedAt)
+assert.deepEqual(highlighted.hidden,['fps','updated'])
+assert.equal(highlighted.video,edit.video)
+assert.equal(highlighted.fps,'30')
+assert.equal(highlighted.updated,0)
+await new Promise(resolve=>setTimeout(resolve,5))
+assert.equal((await modify({highlight:true,title:'correction'})).highlightedAt,highlighted.highlightedAt)
+assert.equal((await modify({highlight:false})).highlightedAt,undefined)
 roles=[]
 await run(check,null,403)
 await run(history,null,403)

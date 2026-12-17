@@ -9,8 +9,12 @@ const fields = [
   "Videos",
   "Format",
   "Year",
-  "Updated",
+  "Last updated",
 ]
+const statKeys = ["res", "size", "fps", "duration", "videos", "format", "year", "updated"]
+function recentlyUpdated(pack) {
+  return pack.highlightedAt > Date.now() - 7 * 86400000
+}
 const $ = (id) => document.getElementById(id),
   app = $("app"),
   modal = $("modal"),
@@ -188,11 +192,7 @@ function buildCatalogue(data) {
       p.updated ? new Date(p.updated).toLocaleDateString("en-GB", { timeZone: "UTC" }) : "",
     ].map((v) => String(v || "").trim())
     const show = values.map(
-      (v, i) =>
-        !!v &&
-        !(p.hidden || []).includes(
-          ["res", "size", "fps", "duration", "videos", "format", "year", "updated"][i],
-        ),
+      (v, i) => !!v && !(p.hidden || []).includes(statKeys[i]),
     )
     if (/^4\s*k$/i.test(values[0])) values[0] = "4K"
     const tags = [...new Set((p.tags || []).map((t) => t.trim().toLowerCase()).filter(Boolean))]
@@ -218,7 +218,7 @@ function buildCatalogue(data) {
   })
   const legacy = packs.slice()
   packs.sort((a, b) => (b.added || 0) - (a.added || 0)).forEach((p, i) => (p.i = i))
-  updated = packs.filter((p) => p.updated && p.show[7]).sort((a, b) => b.updated - a.updated)
+  updated = packs.filter(recentlyUpdated).sort((a, b) => b.highlightedAt - a.highlightedAt)
   const params = new URLSearchParams(location.search)
   if (params.has("pack") || params.has("cat")) {
     const pack = legacy[Number(params.get("pack"))]
@@ -357,12 +357,10 @@ function grid(list, mode = "", row = false, collection = null) {
       .map((p, n) => {
         const id = p.libraryId || scopedId(p.id)
         const badge =
-          mode === "Trending"
-            ? !row || n >= trending.length
-              ? ""
-              : "#" + (n + 1)
-            : mode === "Updated"
-              ? "UPDATED"
+          mode === "Trending" && row && n < trending.length
+            ? "#" + (n + 1)
+            : recentlyUpdated(p)
+              ? "RECENTLY UPDATED"
               : isNew(p)
                 ? "NEW"
                 : p.show[0] && p.values[0] === "4K"
@@ -716,6 +714,7 @@ function detail(p) {
     '" src="' +
     p.img +
     '">' +
+    (recentlyUpdated(p) ? '<span class="badge">RECENTLY UPDATED</span>' : "") +
     heart(scopedId(p.id)) +
     "</div>" +
     (p.video ? '<video controls muted playsinline src="' + esc(p.video) + '"></video>' : "") +
@@ -911,6 +910,7 @@ async function loadExclusiveCards() {
         title: packTitle(p),
         img: esc(imgSrc(p.img)),
         added: p.added,
+        highlightedAt: p.highlightedAt,
         show: [!p.hidden?.includes("res")],
         values: [/^4\s*k$/i.test(p.res) ? "4K" : p.res],
       }))
@@ -1105,14 +1105,23 @@ function editPack() {
   const inputs = [
     ["title", "Title", 120],
     ["link", "Download link", 500],
-    ["size", "Storage size", 20],
-    ["res", "Resolution", 20],
     ["tags", "Tags (comma separated)", 420],
   ]
+  const stats = statKeys.map((key, i) => {
+    const date = key === "updated"
+    const value = date && original.updated ? new Date(original.updated).toISOString().slice(0, 10) : original[key] || ""
+    return `<div><label><input type="checkbox" data-stat="${key}" ${original.hidden?.includes(key) ? "" : "checked"}> ${fields[i]}</label>
+      <input aria-label="${fields[i]} value" name="${key}" type="${date ? "date" : "text"}" maxlength="${i < 2 ? 20 : 40}" placeholder="Optional" value="${esc(value)}"></div>`
+  }).join("")
   popup(
     "Edit scenepack",
     `<form class="entry" id="packEditor">${inputs.map(([key, label, max]) => `<label>${label}<input name="${key}" maxlength="${max}" ${key === "link" ? 'type="url" required' : key === "title" ? "required" : ""} value="${esc(key === "tags" ? (original.tags || []).join(", ") : key === "title" ? pack.title : original[key] || "")}"></label>`).join("")}<p role="status"></p><button class="primary">Save changes</button></form>`,
   )
+  $("packEditor").querySelector("p").insertAdjacentHTML("beforebegin", `
+    <label class="highlight-option"><input id="highlightPack" type="checkbox" ${recentlyUpdated(pack) ? "checked" : ""}> Recently updated · 7 days</label>
+    <div class="pack-stats">${stats}</div>
+    <small>Untick to hide a field. Blank fields stay hidden.</small>
+    <label>Preview video URL<input name="video" type="url" maxlength="1000" placeholder="Optional HTTPS video" value="${esc(original.video || "")}"></label>`)
   $("packEditor").onsubmit = async (event) => {
     event.preventDefault()
     const form = event.target,
@@ -1120,6 +1129,12 @@ function editPack() {
     button.disabled = true
     try {
       const edit = { id: pack.id, exclusive, ...Object.fromEntries(new FormData(form)) }
+      edit.hidden = [...form.querySelectorAll("[data-stat]:not(:checked)")].map(el => el.dataset.stat)
+      const date = form.elements.updated
+      if (date.value === date.defaultValue) delete edit.updated
+      else edit.updated = date.valueAsNumber || 0
+      const highlight = $("highlightPack")
+      if (highlight.checked !== highlight.defaultChecked) edit.highlight = highlight.checked
       const response = await fetch("/api/admin/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

@@ -1,6 +1,10 @@
 import {changes,commit} from "../../_lib/journal.js";
 import { verifySession, getCookie, liveRole } from "../../_lib/session.js";
 
+const stats = ["fps","duration","videos","format","year"];
+const visibility = [...stats,"res","size","updated"];
+const week = 7 * 86400000;
+
 export async function onRequestPost(ctx) {
   try { return await handle(ctx) }
   catch(error) {
@@ -89,7 +93,27 @@ async function handle({ request, env }) {
     const labels = tags.split(",").map(t=>t.trim()).filter(Boolean);
     if (labels.length>10 || labels.some(t=>t.length>40)) return respond("Use up to 10 tags of 40 characters each");
     const before = {...pack};
-    Object.assign(pack,{title:title.trim(),size,link,res,tags:labels,updated:Date.now()});
+    const edit = body.edit;
+    for (const field of stats) {
+      if (!(field in edit)) continue;
+      if (typeof edit[field] !== "string" || edit[field].length > 40) return respond("Check the optional fields.");
+      pack[field] = edit[field].trim();
+    }
+    if ("video" in edit) {
+      if (typeof edit.video !== "string" || edit.video.length > 1000 ||
+          (edit.video && (!/^https:\/\//i.test(edit.video) || !URL.canParse(edit.video))))
+        return respond("Enter a valid HTTPS preview URL.");
+      pack.video = edit.video;
+    }
+    if (Array.isArray(edit.hidden)) pack.hidden = visibility.filter(k=>edit.hidden.includes(k));
+    if ("updated" in edit) {
+      if (!Number.isSafeInteger(edit.updated) || !Number.isFinite(new Date(edit.updated).getTime()))
+        return respond("Check the last updated date.");
+      pack.updated = edit.updated;
+    }
+    if (edit.highlight === false) delete pack.highlightedAt;
+    if (edit.highlight === true && !(pack.highlightedAt > Date.now() - week)) pack.highlightedAt = Date.now();
+    Object.assign(pack,{title:title.trim(),size,link,res,tags:labels});
     const version = await commit(env,payload,currentVersion,[[key,list]],changes(key,[before],[pack]));
     return Response.json({pack,version});
   }
@@ -115,8 +139,9 @@ async function handle({ request, env }) {
     category: String(p.category || "").slice(0, 60),
     tags: (Array.isArray(p.tags) ? p.tags : []).slice(0, 10).map((t) => String(t).slice(0, 40)),
     also: (Array.isArray(p.also) ? p.also : []).slice(0, 10).map((a) => String(a).slice(0, 60)),
-    ...Object.fromEntries(["fps","duration","videos","format","year"].map(k=>[k,String(p[k]||"").slice(0,40)])),
-    hidden: ["fps","duration","videos","format","year","res","size","updated"].filter(k=>Array.isArray(p.hidden)&&p.hidden.includes(k)),
+    ...Object.fromEntries(stats.map(k=>[k,String(p[k]||"").slice(0,40)])),
+    hidden: visibility.filter(k=>Array.isArray(p.hidden)&&p.hidden.includes(k)),
+    ...(Number.isSafeInteger(p.highlightedAt) && p.highlightedAt > 0 && p.highlightedAt <= Date.now() ? {highlightedAt:p.highlightedAt} : {}),
     video: /^https:\/\//i.test(p.video||"") ? String(p.video).slice(0,1000) : "",
     updated: Number.isFinite(new Date(Number(p.updated)).getTime()) ? Number(p.updated) : 0,
     res: String(p.res || "").slice(0, 20),

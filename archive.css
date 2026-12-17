@@ -225,6 +225,8 @@ img {
 }
 .badge {
   left: 9px;
+  max-width: calc(100% - 62px);
+  white-space: normal;
   right: auto;
   font: bold 10px monospace;
   width: auto;
@@ -477,6 +479,26 @@ footer {
 .entry label {
   display: block;
   margin: 16px 0 6px;
+}
+.pack-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 0 12px;
+  margin-bottom: 10px;
+}
+.pack-stats input {
+  min-width: 0;
+}
+.entry .highlight-option, .pack-stats label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.entry .highlight-option {
+  background: var(--panel);
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
 }
 .entry textarea {
   min-height: 90px;
