@@ -130,6 +130,25 @@ const siteFields = {
 const defaults = Object.assign({}, ...Object.values(siteFields))
 const copy = { ...defaults }
 let contentRevision = null
+let bannerImage
+function applyBanner(url) {
+  const style = document.documentElement.style
+  if (!url || !URL.canParse(url)) {
+    bannerImage = null
+    style.removeProperty("--banner")
+    return
+  }
+  const image = new Image()
+  bannerImage = image
+  image.onload = () => {
+    if (bannerImage === image) style.setProperty("--banner", 'url("' + image.src + '")')
+  }
+  image.onerror = () => {
+    if (bannerImage === image) style.removeProperty("--banner")
+  }
+  image.src = new URL(url).href
+}
+
 function applyContent() {
   const set = (selector, key) => {
     const el = document.querySelector(selector)
@@ -144,9 +163,7 @@ function applyContent() {
   document
     .querySelectorAll(".footer-links a")
     .forEach((el, i) => (el.href = copy[["discordUrl", "instagramUrl", "tiktokUrl"][i]]))
-  if (copy.bannerUrl && URL.canParse(copy.bannerUrl))
-    document.documentElement.style.setProperty("--banner", 'url("' + new URL(copy.bannerUrl).href + '")')
-  else document.documentElement.style.removeProperty("--banner")
+  applyBanner(copy.bannerUrl)
   if (document.body.dataset.page === "admin") {
     set("main h1", "adminTitle")
     set("main .label", "adminLabel")
@@ -173,6 +190,9 @@ const contentReady = fetch("/api/site")
     if (!r.ok) return
     const data = await r.json()
     Object.assign(copy, data.values)
+    // This expired Discord attachment is now the bundled default.
+    if (copy.bannerUrl?.startsWith("https://cdn.discordapp.com/attachments/1264055016658833470/1582161839226224710/website_final.jpg"))
+      copy.bannerUrl = ""
     contentRevision = data.rev
   })
   .catch(() => {})
@@ -194,7 +214,7 @@ function contentEditor() {
       const label = document.createElement("label")
       label.textContent =
         key === "bannerUrl"
-          ? "Banner URL · Leave blank for the original animation"
+          ? "Banner URL · Leave blank for the default header photo"
           : key.replace(/[A-Z]/g, (c) => " " + c.toLowerCase()).replace(/^./, (c) => c.toUpperCase())
       const input = document.createElement(
         key.startsWith("show") && value === "Show" ? "select" : value.length > 75 ? "textarea" : "input",
@@ -210,6 +230,16 @@ function contentEditor() {
       input.value = copy[key]
       label.append(input)
       group.append(label)
+      if (key === "bannerUrl") {
+        const upload = document.createElement("button")
+        upload.type = "button"
+        upload.textContent = "Upload banner · up to 4 MB"
+        upload.onclick = () => uploadImage(path => {
+          input.value = new URL("/" + path, location.origin).href
+          input.dispatchEvent(new Event("input", { bubbles: true }))
+        }, upload)
+        group.append(upload)
+      }
     }
     form.append(group)
   }
