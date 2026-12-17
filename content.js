@@ -1,11 +1,28 @@
 // Both editors submit the original input, including when a preset is selected.
 function setupPackInputs(root) {
   const field = key => root.querySelector(`input[data-f="${key}"],input[name="${key}"]`)
+  const date = field("updated")
+  const dateMode = document.createElement("select")
+  dateMode.setAttribute("aria-label", "Last updated date option")
+  dateMode.add(new Option("Optional", ""))
+  dateMode.add(new Option("Choose date", "date"))
+  dateMode.value = date.value ? "date" : ""
+  date.hidden = !date.value
+  date.style.marginTop = "6px"
+  date.before(dateMode)
+  dateMode.addEventListener("change", () => {
+    date.hidden = !dateMode.value
+    if (date.hidden) {
+      date.value = ""
+      date.dispatchEvent(new Event("input", { bubbles: true }))
+    } else date.focus()
+  })
   const highlight = root.querySelector('[data-f="highlight"],#highlightPack')
   highlight?.addEventListener("change", () => {
     if (!highlight.checked) return
     const now = new Date()
-    const date = field("updated")
+    dateMode.value = "date"
+    date.hidden = false
     date.valueAsNumber = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
     date.dispatchEvent(new Event("input", { bubbles: true }))
   })
@@ -32,8 +49,8 @@ function setupPackInputs(root) {
       if (!input.hidden) input.focus()
     })
   }
-  presets("res", "Resolution", ["480p", "720p", "1080p", "1440p", "4K", "8K"])
-  presets("fps", "Frame rate", ["23.976", "24", "25", "29.97", "30", "50", "59.94", "60", "120"])
+  presets("res", "Resolution", ["480p", "720p", "1080p", "1440p", "4K", "8K", "Quality varies"])
+  presets("fps", "Frame rate", ["23.976", "24", "25", "29.97", "30", "50", "59.94", "60", "120", "Frame rate varies"])
 }
 
 const siteFields = {

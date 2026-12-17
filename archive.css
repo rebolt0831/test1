@@ -724,11 +724,6 @@ nav .on {
 }
 .megaAction {
   display: grid;
-  gap: 5px;
-}
-.megaAction small {
-  text-align: left;
-  font-size: 11px;
 }
 .art {
   background: linear-gradient(120deg, var(--panel), var(--line));
@@ -1228,7 +1223,6 @@ body.light #theme .moon {
   .detail .megaAction {
     order: -3;
     margin-top: 12px;
-    gap: 3px;
   }
   .detail .row {
     order: -2;
