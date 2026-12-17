@@ -10,6 +10,32 @@ const MAX_FILES = 3
 const MAX_BYTES = 5 * 1024 * 1024
 const ALLOWED = ["image/png", "image/jpeg", "image/gif", "image/webp"]
 
+async function priorityTag(env, userId) {
+  const roles = (env.DISCORD_EXCLUSIVE_ROLE_IDS || "").split(",").map(id => id.trim()).filter(Boolean)
+  if (!roles.length || !env.DISCORD_GUILD_ID || !env.DISCORD_BOT_TOKEN) return null
+  try {
+    const headers = { Authorization: "Bot " + env.DISCORD_BOT_TOKEN }
+    const api = "https://discord.com/api/v10"
+    const member = await fetch(`${api}/guilds/${env.DISCORD_GUILD_ID}/members/${userId}`, { headers })
+    if (!member.ok) return null
+    const current = await member.json()
+    if (!current.roles?.some(id => roles.includes(id)) && !current.premium_since) return null
+    if (/^\d+$/.test(env.DISCORD_PRIORITY_TAG_ID || "")) return env.DISCORD_PRIORITY_TAG_ID
+    // Look up the destination using the webhook token, never the bot token.
+    const hook = await fetch(env.DISCORD_WEBHOOK_URL)
+    if (!hook.ok) return null
+    const { channel_id } = await hook.json()
+    if (!/^\d+$/.test(channel_id)) return null
+    const channel = await fetch(`${api}/channels/${channel_id}`, { headers })
+    if (!channel.ok) return null
+    const tags = (await channel.json()).available_tags || []
+    return tags.find(tag => tag.name.trim().toLowerCase() === "priority")?.id ||
+      tags.find(tag => /\bpriority\b/i.test(tag.name) && !/\b(non|no|low)\b/i.test(tag.name))?.id || null
+  } catch {
+    return null
+  }
+}
+
 // One board slot per account per GMT calendar day. Never publish Discord IDs.
 const pending = new Set()
 async function dailyId(id) {
@@ -65,11 +91,12 @@ export async function onRequestPost({ request, env }) {
   // Works with BOTH channel types automatically:
   //  - forum channel webhook: creates a new post titled after the request
   //  - normal text channel webhook: sends a regular message
-  const buildForm = (forumMode) => {
+  const buildForm = (forumMode, tag) => {
     let content
     const body = { allowed_mentions: { parse: [] } }
     if (forumMode) {
       body.thread_name = title // becomes the forum post title
+      if (tag) body.applied_tags = [tag]
       content = `**Request** from **${payload.username}**`
       if (message) content += `\n${message}`
     } else {
@@ -104,7 +131,10 @@ export async function onRequestPost({ request, env }) {
   // Publish first so a webhook failure cannot cause repeat submissions.
   let sent = false
   try {
-    let response = await fetch(env.DISCORD_WEBHOOK_URL, { method: "POST", body: buildForm(true) })
+    const tag = await priorityTag(env, payload.id)
+    let response = await fetch(env.DISCORD_WEBHOOK_URL, { method: "POST", body: buildForm(true, tag) })
+    if (tag && [400, 403].includes(response.status))
+      response = await fetch(env.DISCORD_WEBHOOK_URL, { method: "POST", body: buildForm(true) })
     if (response.status === 400)
       response = await fetch(env.DISCORD_WEBHOOK_URL, { method: "POST", body: buildForm(false) })
     sent = response.ok
