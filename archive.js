@@ -1121,6 +1121,7 @@ function editPack() {
     <label class="highlight-option"><input id="highlightPack" type="checkbox" ${recentlyUpdated(pack) ? "checked" : ""}> Recently updated · 7 days</label>
     <div class="pack-stats">${stats}</div>
     <small>Untick to hide a field. Blank fields stay hidden.</small>`)
+  setupPackInputs($("packEditor"))
   $("packEditor").onsubmit = async (event) => {
     event.preventDefault()
     const form = event.target,

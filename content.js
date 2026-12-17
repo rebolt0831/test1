@@ -1,3 +1,41 @@
+// Both editors submit the original input, including when a preset is selected.
+function setupPackInputs(root) {
+  const field = key => root.querySelector(`input[data-f="${key}"],input[name="${key}"]`)
+  const highlight = root.querySelector('[data-f="highlight"],#highlightPack')
+  highlight?.addEventListener("change", () => {
+    if (!highlight.checked) return
+    const now = new Date()
+    const date = field("updated")
+    date.valueAsNumber = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+    date.dispatchEvent(new Event("input", { bubbles: true }))
+  })
+
+  function presets(key, label, values) {
+    const input = field(key)
+    const select = document.createElement("select")
+    select.setAttribute("aria-label", label)
+    select.add(new Option("Optional", ""))
+    for (const value of values) select.add(new Option(value, value))
+    select.add(new Option("Custom", "custom"))
+    let custom = input.value && !values.includes(input.value) ? input.value : ""
+    select.value = custom ? "custom" : input.value
+    input.hidden = select.value !== "custom"
+    input.placeholder = "Custom " + label.toLowerCase()
+    input.setAttribute("aria-label", input.placeholder)
+    input.style.marginTop = "6px"
+    input.before(select)
+    select.addEventListener("change", () => {
+      if (!input.hidden) custom = input.value
+      input.hidden = select.value !== "custom"
+      input.value = input.hidden ? select.value : custom
+      input.dispatchEvent(new Event("input", { bubbles: true }))
+      if (!input.hidden) input.focus()
+    })
+  }
+  presets("res", "Resolution", ["480p", "720p", "1080p", "1440p", "4K", "8K"])
+  presets("fps", "Frame rate", ["23.976", "24", "25", "29.97", "30", "50", "59.94", "60", "120"])
+}
+
 const siteFields = {
   "Shared header": {
     eyebrow: "sceneagb / ariana grande",

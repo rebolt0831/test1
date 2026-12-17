@@ -1050,6 +1050,7 @@ function renderPacks(){
     })
   })
 
+  packList.querySelectorAll(".pack-fields").forEach(setupPackInputs)
   packList.querySelectorAll("[data-also]").forEach(chip=>{
     chip.addEventListener("click",()=>{
       const i=+chip.dataset.ai, name=chip.dataset.also
