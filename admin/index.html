@@ -461,7 +461,7 @@ body[data-page="admin"]{--surface:var(--panel);--text:var(--ink);--text-muted:va
 .reportedPack input{display:block;margin-top:6px;width:100%;background:var(--bg)}
 .reportedPack output{color:var(--soft)}
 #panel [hidden],body:not([data-role="owner"]) :is(.add-cat,#delAllCats,[data-cupload],[data-cdel],.cat-card .order-btns,.cat-fields .field:has([data-cf="img"]),#catView .hint),
-body[data-role="creator"] :is(#delAllPacks,.pack-card .order-btns){display:none!important}
+body[data-role="creator"] #delAllPacks{display:none!important}
 #journal article{padding:18px 0;border-bottom:1px solid var(--line,#555);overflow-wrap:anywhere}
 #journal small{display:block;margin:8px 0;opacity:.78}
 #journal button{margin:6px 10px 6px 0}
@@ -470,7 +470,6 @@ body[data-role="creator"] :is(#delAllPacks,.pack-card .order-btns){display:none!
 .pack-summary{display:flex;align-items:center;gap:14px}
 .pack-summary .pack-thumb{width:54px;height:54px;border-radius:8px}
 .pack-name{flex:1;min-width:0;overflow-wrap:anywhere}
-.pack-summary .order-btns{margin:0}
 .pack-card .pack-fields{border-top:1px solid var(--line);margin-top:12px;padding-top:16px}
 .pack-fields .field,.pack-fields input{min-width:0}
 .pack-fields .pack-actions{justify-content:flex-end}
@@ -583,7 +582,7 @@ body[data-role="creator"] :is(#delAllPacks,.pack-card .order-btns){display:none!
       <button class="btn btn-ghost" id="addCatBtn">Add category</button>
     </div>
     <div class="hint">
-      <strong>How it works:</strong> use &#9650;&#9660; to set the order visitors see. Click <strong>Manage</strong> on a category to open it and add / edit / reorder its scenepacks. New scenepacks automatically bring their category to the top of the site for 7 days with a NEW badge. Nothing goes live until you hit <strong>Save all changes</strong>.
+      <strong>How it works:</strong> use &#9650;&#9660; to set the category order. Click <strong>Manage</strong> on a category to open it and add or edit its scenepacks. New scenepacks automatically bring their category to the top of the site for 7 days with a NEW badge. Nothing goes live until you hit <strong>Save all changes</strong>.
     </div>
   </div>
 
@@ -961,7 +960,7 @@ function renderPacks(){
     packList.innerHTML='<span style="font-size:13px;color:var(--text-muted)">no scenepacks in this category yet — add one above</span>'
   }
 
-  idxs.forEach((mi,pos)=>{
+  idxs.forEach(mi=>{
     const p=packs[mi]
     const card=document.createElement("div")
     card.className="pack-card"
@@ -995,10 +994,6 @@ function renderPacks(){
           <small>Untick to hide a field. Blank fields stay hidden.</small>
         </div>
         <div class="pack-actions">
-          <div class="order-btns">
-            <button class="order-btn" data-pup="${pos}" title="Move up" ${pos===0?"disabled":""}>&#9650;</button>
-            <button class="order-btn" data-pdown="${pos}" title="Move down" ${pos===idxs.length-1?"disabled":""}>&#9660;</button>
-          </div>
           <button class="btn btn-danger" data-del="${mi}">Delete pack</button>
         </div>
       </div>
@@ -1010,7 +1005,6 @@ function renderPacks(){
       toggle.remove()
     }else{
       if(teamLevel==="creator")card.querySelector("[data-del]").textContent="Discard draft"
-      else toggle.before(card.querySelector(".order-btns"))
       function expand(open){
         fields.hidden=!open
         toggle.setAttribute("aria-expanded",String(open))
@@ -1069,29 +1063,6 @@ function renderPacks(){
       packs[+btn.dataset.upload].img=file
       renderPacks()
     },btn))
-  })
-
-  packList.querySelectorAll("[data-pup]").forEach(btn=>{
-    btn.addEventListener("click",()=>{
-      const idxs=catIndices()
-      const pos=+btn.dataset.pup
-      if(pos>0){
-        const a=idxs[pos],b=idxs[pos-1]
-        ;[packs[a],packs[b]]=[packs[b],packs[a]]
-        renderPacks()
-      }
-    })
-  })
-  packList.querySelectorAll("[data-pdown]").forEach(btn=>{
-    btn.addEventListener("click",()=>{
-      const idxs=catIndices()
-      const pos=+btn.dataset.pdown
-      if(pos<idxs.length-1){
-        const a=idxs[pos],b=idxs[pos+1]
-        ;[packs[a],packs[b]]=[packs[b],packs[a]]
-        renderPacks()
-      }
-    })
   })
 
   packList.querySelectorAll("[data-del]").forEach(btn=>{

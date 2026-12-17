@@ -358,7 +358,7 @@ function grid(list, mode = "", row = false, collection = null) {
         const id = p.libraryId || scopedId(p.id)
         const badge =
           mode === "Trending"
-            ? row && n >= trending.length
+            ? !row || n >= trending.length
               ? ""
               : "#" + (n + 1)
             : mode === "Updated"
@@ -634,7 +634,12 @@ function filter(event) {
     "#browse/" +
       [o, idx < 0 ? "" : idx, q, y, r, s, ...(tagged ? [tag] : [])].map(encodeURIComponent).join("/"),
   )
-  let list = (o === "Trending" ? trending : o === "Updated" ? updated : packs).filter((p) => {
+  let source = o === "Trending" ? trending : o === "Updated" ? updated : packs
+  if (o === "Trending" && idx >= 0) {
+    const ranked = new Set(trending)
+    source = [...trending, ...packs.filter((p) => !ranked.has(p))]
+  }
+  let list = source.filter((p) => {
     let gb =
       parseFloat(p.values[1].replace(",", ".")) *
       (/MB/i.test(p.values[1]) ? 0.001 : /TB/i.test(p.values[1]) ? 1000 : 1)
