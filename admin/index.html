@@ -433,7 +433,7 @@ body[data-page="admin"]{--surface:var(--panel);--text:var(--ink);--text-muted:va
 .section-title,.stats-title{font-size:30px;color:var(--ink)}
 #findPack{width:100%;padding:15px 18px;border-radius:10px}
 #matches:not(:empty){margin:15px 0}
-.cat-list,.pack-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,590px),1fr));gap:18px}
+.cat-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,590px),1fr));gap:18px}
 .cat-card,.pack-card{padding:20px;background:var(--panel);border-radius:16px;grid-template-columns:86px minmax(0,1fr)}
 .cat-thumb,.pack-thumb{width:86px;height:86px;border-radius:12px}
 .cat-fields,.pack-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
@@ -465,6 +465,22 @@ body[data-role="creator"] :is(#delAllPacks,.pack-card .order-btns){display:none!
 #journal article{padding:18px 0;border-bottom:1px solid var(--line,#555);overflow-wrap:anywhere}
 #journal small{display:block;margin:8px 0;opacity:.78}
 #journal button{margin:6px 10px 6px 0}
+.pack-list{gap:8px}
+.pack-card{display:block;padding:12px 16px;border-radius:12px}
+.pack-summary{display:flex;align-items:center;gap:14px}
+.pack-summary .pack-thumb{width:54px;height:54px;border-radius:8px}
+.pack-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.pack-summary .order-btns{margin:0}
+.pack-card .pack-fields{border-top:1px solid var(--line);margin-top:12px;padding-top:16px}
+.pack-fields .field,.pack-fields input{min-width:0}
+.pack-fields .pack-actions{justify-content:flex-end}
+@media(max-width:560px){
+  .pack-card{padding:10px}
+  .pack-summary{gap:8px;flex-wrap:wrap}
+  .pack-summary .pack-thumb{width:40px;height:40px}
+  .pack-summary .btn{padding:9px 10px}
+  .pack-name{font-size:13px;min-width:72px}
+}
 </style>
 
 </head>
@@ -752,6 +768,7 @@ findPack.oninput=()=>{
     openCategory(categories.some(c=>c.name===category)?category:UNCAT)
     if(!hit.name){
       const input=packView.querySelector('[data-f="title"][data-i="'+packs.indexOf(hit)+'"]')
+      if(input?.closest(".pack-fields").hidden)input.closest(".pack-card").querySelector(".pack-toggle").click()
       input?.scrollIntoView({block:"center"})
       input?.focus({preventScroll:true})
     }
@@ -935,6 +952,7 @@ function alsoChips(p,mi){
   }).join("")
 }
 
+const expandedPacks=new WeakSet()
 function renderPacks(){
   packList.innerHTML=""
   const idxs=catIndices()
@@ -948,8 +966,12 @@ function renderPacks(){
     const card=document.createElement("div")
     card.className="pack-card"
     card.innerHTML=`
-      <img class="pack-thumb" src="${esc(imgSrc(p.img))}" onerror="this.style.opacity=.25">
-      <div class="pack-fields">
+      <div class="pack-summary">
+        <img class="pack-thumb" alt="" src="${esc(imgSrc(p.img))}" onerror="this.style.opacity=.25">
+        <strong class="pack-name">${esc(p.title||p.img||"New scenepack")}</strong>
+        <button type="button" class="btn btn-ghost pack-toggle" aria-controls="fields-${mi}">Edit</button>
+      </div>
+      <div class="pack-fields" id="fields-${mi}" hidden>
         <div class="field"><label>Title</label><input data-f="title" data-i="${mi}" value="${esc(p.title||"")}" placeholder="auto from filename if empty"></div>
         <div class="field"><label>Category</label><select data-f="category" data-i="${mi}">${catOptions(p.category||"")}</select></div>
         <div class="field full"><label>Image path / URL</label>
@@ -962,8 +984,8 @@ function renderPacks(){
         <div class="field full"><label>Also show in (optional)</label>
           <div class="also-row">${alsoChips(p,mi)}</div>
         </div>
-        <div class="field"><label>Tags (comma separated)</label><input data-f="tags" data-i="${mi}" value="${esc((p.tags||[]).join(", "))}" placeholder="performance, 2026"></div>
-        <div class="field" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="field full"><label>Tags (comma separated)</label><input data-f="tags" data-i="${mi}" value="${esc((p.tags||[]).join(", "))}" placeholder="performance, 2026"></div>
+        <div class="field full" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px">
           ${Object.entries({res:'Resolution',size:'Storage size',fps:'Frame rate',duration:'Duration',videos:'Videos',format:'Format',year:'Year'}).map(([key,label])=>`
             <div><label><input type="checkbox" style="width:auto" data-f="visible" data-key="${key}" data-i="${mi}" ${(p.hidden||[]).includes(key)?'':'checked'}> ${label}</label>
             <input data-f="${key}" data-i="${mi}" value="${esc(p[key]||'')}" placeholder="Optional"></div>`).join('')}
@@ -981,11 +1003,23 @@ function renderPacks(){
         </div>
       </div>
     `
-    if(teamLevel==="creator"){
-      if(orig[activeTab].packs.has(p.id)){
-        card.querySelectorAll("input,select,button").forEach(el=>el.disabled=true)
-        card.querySelector(".pack-fields").textContent=p.title||p.img
-      }else card.querySelector("[data-del]").textContent="Discard draft"
+    const toggle=card.querySelector(".pack-toggle")
+    const fields=card.querySelector(".pack-fields")
+    if(teamLevel==="creator" && orig[activeTab].packs.has(p.id)){
+      fields.remove()
+      toggle.remove()
+    }else{
+      if(teamLevel==="creator")card.querySelector("[data-del]").textContent="Discard draft"
+      else toggle.before(card.querySelector(".order-btns"))
+      function expand(open){
+        fields.hidden=!open
+        toggle.setAttribute("aria-expanded",String(open))
+        toggle.textContent=open?"Collapse":"Edit"
+        if(open)expandedPacks.add(p)
+        else expandedPacks.delete(p)
+      }
+      toggle.onclick=()=>expand(fields.hidden)
+      expand(expandedPacks.has(p))
     }
     packList.appendChild(card)
   })
@@ -1005,6 +1039,7 @@ function renderPacks(){
       }else{
         packs[i][f]=el.value
       }
+      if(f==="title"||f==="img")el.closest(".pack-card").querySelector(".pack-name").textContent=packs[i].title||packs[i].img||"New scenepack"
       if(f==="img"){
         const img=el.closest(".pack-card").querySelector(".pack-thumb")
         img.style.opacity=1
@@ -1346,6 +1381,7 @@ document.getElementById("addPackBtn").addEventListener("click",()=>{
     tags:[],res:"",size:"",also:[],
     added:Date.now()
   })
+  expandedPacks.add(packs[0])
   renderPacks()
   window.scrollTo({top:packList.offsetTop-120,behavior:"smooth"})
 })
