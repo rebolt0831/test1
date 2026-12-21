@@ -24,13 +24,17 @@ const sources = [
     count: 3,
     cap: 0.00045,
     input: {
-      keywords: ["sceneagb"],
+      keywords: ["sceneagb", "scp sceneagb", "sceneagbpriv"],
       resultsLimit: 3,
+      maxItems: 3,
+      onlyNew: true,
+      monitorName: "sceneagb-reels",
       resultType: "posts",
       sortBy: "newest",
-      onlyPostsNewerThan: "1 day",
-      requireKeywordInCaption: true,
-      expandRelatedKeywords: false,
+      onlyPostsNewerThan: "7 days",
+      requireKeywordInCaption: false,
+      expandRelatedKeywords: true,
+      maxRelatedKeywords: 2,
     },
   },
 ]
@@ -80,27 +84,29 @@ function candidate(row, start, now, platform) {
   const instagram = platform === "Instagram"
   const date = Date.parse(instagram ? row.timestamp : row.postedAt)
   const caption = String(row.caption || "")
-  const match = instagram
-    ? /^https:\/\/(?:www\.)?instagram\.com\/(?:reel|p)\/([\w-]{5,32})(?:[?#/]|$)/i.exec(row.url)
-    : /^https:\/\/(?:www\.)?tiktok\.com\/@([\w.]{1,40})\/video\/(\d{15,24})(?:[?#/]|$)/i.exec(
-        row.videoUrl,
-      )
+  const tagged = instagram && [row.mentions, row.taggedUsers].some(users =>
+    Array.isArray(users) && users.some(user =>
+      /^@?sceneagb(?:priv)?$/i.test(user?.username || user?.user?.username || user)))
+  const credited = instagram
+    ? tagged || /(?:^|[^a-z0-9_])sceneagb(?:priv)?(?![a-z0-9_])/i.test(caption.normalize("NFKC"))
+    : /(?:^|[^a-z0-9_])sceneagb(?![a-z0-9_])/i.test(caption)
+  const post = instagram
+    ? source(row.url) || (/^[\w-]{5,32}$/.test(row.shortCode || "") && source("https://www.instagram.com/reel/" + row.shortCode))
+    : source(row.videoUrl)
   if (
-    !match ||
-    !(date > start && date <= now && date >= now - 86400000) ||
-    !/(?:^|[^a-z0-9_])sceneagb(?![a-z0-9_])/i.test(caption)
+    !post || post.id.startsWith("ig-") !== instagram ||
+    !(date > start && date <= now && date >= now - (instagram ? 7 : 1) * 86400000) ||
+    !credited
   )
     return null
-  const username = instagram ? row.ownerUsername : match[1]
+  const username = instagram ? String(row.ownerUsername || row.owner?.username || "").replace(/^@/, "") : post.page.split("@")[1].split("/")[0]
   if (!username || !/^[\w.]{1,40}$/.test(username)) return null
-  const id = instagram ? "ig-" + match[1] : match[2]
+  const id = post.id
   return {
     id,
     platform,
     credit: "@" + username,
-    url: instagram
-      ? "https://www.instagram.com/reel/" + match[1] + "/"
-      : "https://www.tiktok.com/@" + username + "/video/" + id,
+    url: post.page,
     caption: caption.slice(0, 500),
     date,
   }
@@ -251,6 +257,7 @@ export async function check(env) {
       input,
     )
     const seen = new Set()
+    let added = 0
     for (const row of rows.slice(0, count)) {
       const item = candidate(row, state.start, now, name)
       if (!item || seen.has(item.id)) continue
@@ -269,9 +276,12 @@ export async function check(env) {
       await kv.put(key, JSON.stringify(item), {
         metadata: { id: item.id, date: item.date, credit: item.credit },
       })
+      added++
     }
+    return { returned: Math.min(rows.length, count), matched: seen.size, added }
   }
   const results = await Promise.allSettled(sources.map(search))
+  state.searches = sources.map(({name}, i) => ({ name, ...results[i].value }))
   const failed = sources.filter((_, i) => results[i].status === "rejected")
   if (failed.length)
     return finish(

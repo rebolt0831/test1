@@ -2,7 +2,7 @@ export function source(url) {
   const tik = /^https:\/\/(?:www\.)?tiktok\.com\/@([\w.]+)\/video\/(\d{15,24})(?:[/?#]|$)/i.exec(url)
   if (tik) return { id: tik[2], page: "https://www.tiktok.com/@" + tik[1] + "/video/" + tik[2] }
   const ig = /^https:\/\/(?:www\.)?instagram\.com\/(?:reels?|p)\/([\w-]{5,32})(?:[/?#]|$)/i.exec(url)
-  if (ig) return { id: "ig-" + ig[1], page: "https://www.instagram.com/reel/" + ig[1] + "/" }
+  if (ig) return { id: "ig-" + ig[1], page: "https://www.instagram.com/" + (/\.com\/p\//i.test(url) ? "p/" : "reel/") + ig[1] + "/" }
 }
 
 export function publishedIds(items) {

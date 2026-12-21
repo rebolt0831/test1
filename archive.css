@@ -190,6 +190,12 @@ img {
   position: relative;
   container-type: inline-size;
 }
+.card .art, .reviewCover, .detail .card > img {
+  box-shadow: 0 3px 9px rgb(0 0 0 / 20%);
+}
+.light :is(.card .art, .reviewCover, .detail .card > img) {
+  box-shadow: 0 3px 9px rgb(0 0 0 / 12%);
+}
 .card .art::after {
   content: "";
   position: absolute;
@@ -727,6 +733,7 @@ nav .on {
 .tools.packActions {
   align-items: flex-start;
 }
+.packActions .share-link { border-radius: 10px; }
 .megaAction {
   display: grid;
 }

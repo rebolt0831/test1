@@ -32,6 +32,7 @@ export async function onRequest({ env, request }) {
   return reply({
     status: !env.APIFY_TOKEN ? "Waiting for Apify setup" : state?.status || "Waiting for first check",
     checked: state?.checked,
+    searches: state?.searches,
     used: state?.used,
     total: queue.length,
     clips: clips.filter(Boolean),
