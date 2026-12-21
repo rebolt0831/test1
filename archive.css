@@ -190,12 +190,6 @@ img {
   position: relative;
   container-type: inline-size;
 }
-.card .art, .reviewCover, .detail .card > img {
-  box-shadow: 0 3px 9px rgb(0 0 0 / 20%);
-}
-.light :is(.card .art, .reviewCover, .detail .card > img) {
-  box-shadow: 0 3px 9px rgb(0 0 0 / 12%);
-}
 .card .art::after {
   content: "";
   position: absolute;
@@ -741,6 +735,7 @@ nav .on {
   background: linear-gradient(120deg, var(--panel), var(--line));
 }
 .art img {
+  border-radius: 0;
   height: 100%;
   object-fit: cover;
 }
@@ -1542,7 +1537,8 @@ header .row {
 .categories a {
   position: relative;
   overflow: hidden;
-  border-radius: 12px;
+  /* Clip the photo and gradient together so bright edges cannot bleed through. */
+  clip-path: inset(0 round 12px);
   isolation: isolate;
   display: flex;
   flex-direction: column;
@@ -1550,6 +1546,13 @@ header .row {
   aspect-ratio: 1;
   padding: clamp(12px, 1.2vw, 24px);
   color: white;
+}
+.categories .art {
+  border-radius: 0;
+  aspect-ratio: auto;
+}
+.categories a:focus-visible {
+  outline-offset: -4px;
 }
 .categories .art,
 .categories a:after {
