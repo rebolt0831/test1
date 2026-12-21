@@ -1537,8 +1537,7 @@ header .row {
 .categories a {
   position: relative;
   overflow: hidden;
-  /* Clip the photo and gradient together so bright edges cannot bleed through. */
-  clip-path: inset(0 round 12px);
+  border-radius: 12px;
   isolation: isolate;
   display: flex;
   flex-direction: column;
@@ -1548,21 +1547,22 @@ header .row {
   color: white;
 }
 .categories .art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   border-radius: 0;
   aspect-ratio: auto;
+  /* Composite the image and shading before antialiasing the curved edge. */
+  -webkit-mask-image: linear-gradient(black, black);
+  mask-image: linear-gradient(black, black);
 }
 .categories a:focus-visible {
   outline-offset: -4px;
 }
-.categories .art,
-.categories a:after {
+.categories .art::after {
+  content: "";
   position: absolute;
   inset: 0;
-  z-index: -2;
-}
-.categories a:after {
-  content: "";
-  z-index: -1;
   background: linear-gradient(transparent 35%, #0005 60%, #000e);
 }
 .categories .title {
