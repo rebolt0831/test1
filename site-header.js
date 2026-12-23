@@ -189,7 +189,7 @@
 
   function syncAppearance(profile, me) {
     const key = "discord-appearance-" + me.id
-    const interval = 5 * 60 * 1000
+    const interval = 30 * 60 * 1000
     let cached, timer, loading = false
     try { cached = JSON.parse(sessionStorage.getItem(key)) } catch {}
     if (cached?.id !== me.id) cached = null
