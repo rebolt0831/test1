@@ -22,8 +22,8 @@ body {
     monospace;
 }
 body.light {
-  --bg: #eae9e7;
-  --panel: #f5f4f2;
+  --bg: #e1e1e2;
+  --panel: #ededee;
   --ink: #201f20;
   --soft: #615a56;
   --line: #0002;
@@ -337,7 +337,7 @@ img {
   grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
   gap: 5%;
   max-width: none;
-  margin: 30px auto 58px;
+  margin: 18px auto 58px;
 }
 .detail h1 {
   margin: 12px 0 20px;
@@ -1314,6 +1314,11 @@ body.light #theme .moon {
 }
 .detail .tools button {
   padding: 13px 16px;
+}
+@media (min-width: 721px) {
+  body:has(#app > .detail) header {
+    margin-bottom: 16px;
+  }
 }
 @media (max-width: 720px) {
   #app > .split:has(+ .detail) {
