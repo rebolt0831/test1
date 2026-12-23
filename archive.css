@@ -772,7 +772,8 @@ body.light .archiveSearch #query {
 .tools.packActions {
   align-items: flex-start;
 }
-.packActions .share-link { border-radius: 10px; }
+.packActions .share-link,
+.megaAction button { border-radius: 10px; }
 .megaAction {
   display: grid;
 }
@@ -783,7 +784,9 @@ body.light .archiveSearch #query {
   font-weight: bold;
 }
 .megaAction button:hover {
-  background: color-mix(in srgb, var(--gold) 80%, white);
+  background: var(--panel);
+  color: var(--gold);
+  border-color: var(--gold);
 }
 .art {
   background: linear-gradient(120deg, var(--panel), var(--line));
