@@ -28,6 +28,25 @@ body.light {
   --soft: #615a56;
   --line: #0002;
   --gold: #b47f50;
+  --accent-2: var(--gold);
+}
+body.light .hero .label {
+  color: var(--gold);
+}
+body.light .primary,
+body.light #toast {
+  background: var(--gold);
+  color: var(--on-gold);
+}
+body.light .primary:hover {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+body.light input[type="checkbox"] {
+  accent-color: var(--gold);
+}
+body.light .arrows button {
+  border-color: var(--gold);
 }
 button,
 input,
@@ -1847,6 +1866,9 @@ header .brand {
 
 .profile a:hover {
   background: var(--panel);
+  border-color: var(--gold);
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
 }
 .profile .username {
   max-width: min(15ch, 20vw);
