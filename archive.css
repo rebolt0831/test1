@@ -1983,9 +1983,18 @@ header .brand {
   outline: none;
   border-radius: 50%;
 }
-.profile summary:hover,
-.profile[open] summary {
-  color: var(--gold);
+.profile summary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid transparent;
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color 0.16s;
+}
+.profile summary:hover::before,
+.profile[open] summary::before {
+  border-color: var(--gold);
 }
 .profile summary:focus:not(:focus-visible) {
   outline: none;
