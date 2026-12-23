@@ -495,8 +495,15 @@ function searchBar(query = "", showFilters = true) {
   return `<form class="archiveSearch" role="search" onsubmit="event.preventDefault();searchArchive(false)">
  ${icon('<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>')}
  <input id="query" aria-label="Search scenepacks" type="search" placeholder="search scenepacks…" value="${esc(query)}">
+ <button type="button" class="clearSearch" aria-label="Clear search" onclick="clearArchiveSearch()">${icon('<path d="M6 6l12 12M18 6 6 18" stroke-width="3"/>')}</button>
  ${showFilters ? `<button type="button" id="filterToggle" aria-label="Filters" aria-expanded="false" onclick="searchArchive(true)">${icon('<path d="M3 6h7m4 0h7M3 12h2m4 0h12M3 18h11m4 0h3M12 4v4M7 10v4M16 16v4"/>')}<span></span></button>` : ""}
  </form>`
+}
+function clearArchiveSearch() {
+  const input = $("query")
+  input.value = ""
+  input.dispatchEvent(new Event("input", { bubbles: true }))
+  input.focus()
 }
 function searchArchive(options) {
   const input = $("query")

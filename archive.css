@@ -694,6 +694,21 @@ body.light .archiveSearch #query {
   -webkit-text-fill-color: var(--ink);
   caret-color: var(--ink);
 }
+.archiveSearch #query::-webkit-search-cancel-button {
+  display: none;
+}
+.archiveSearch #query:placeholder-shown + .clearSearch {
+  display: none;
+}
+.archiveSearch button.clearSearch {
+  width: 32px;
+  color: var(--gold);
+  cursor: pointer;
+}
+.archiveSearch .clearSearch svg {
+  width: 16px;
+  height: 16px;
+}
 .archiveSearch button span {
   position: absolute;
 }
