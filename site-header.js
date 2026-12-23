@@ -129,12 +129,13 @@
   if (page !== "archive") document.querySelector('nav a[href="/' + page + '/"]')?.classList.add("on")
   $("navigation").addEventListener("click", () => toggleMenu(false))
 
-  function showProfile(me) {
-    const profile = document.createElement("details")
-    profile.className = "profile"
-    profile.innerHTML =
-      '<summary><span class="avatar-frame"><span class="avatar"></span></span><span class="username"></span></summary><a href="/auth/logout">Log out</a>'
-    const avatar = profile.querySelector(".avatar")
+  function renderAppearance(profile, me) {
+    const summary = profile.querySelector("summary")
+    const frame = document.createElement("span")
+    frame.className = "avatar-frame"
+    frame.innerHTML = '<span class="avatar"></span>'
+    summary.querySelector(".avatar-frame").replaceWith(frame)
+    const avatar = frame.firstChild
     profile.querySelector(".username").textContent = me.username
     avatar.textContent = me.username.slice(0, 1).toUpperCase()
     if (me.avatar) {
@@ -150,7 +151,95 @@
       decoration.onload = () => avatar.after(decoration)
       decoration.src = `https://cdn.discordapp.com/avatar-decoration-presets/${me.avatarDecoration}.png?size=128`
     }
+    summary.querySelector(".nameplate")?.remove()
+    summary.onpointerenter = summary.onpointerleave = null
+    const plate = me.nameplate
+    if (!/^nameplates\/(?:[\w-]+\/)+$/.test(plate?.asset)) return
+    const base = "https://cdn.discordapp.com/assets/collectibles/" + plate.asset
+    const backdrop = document.createElement("span")
+    backdrop.className = "nameplate"
+    backdrop.setAttribute("aria-hidden", "true")
+    const colors = new Map(Object.entries({
+      crimson:"#782639", berry:"#772852", sky:"#285481", teal:"#15595a", forest:"#244936",
+      bubble_gum:"#904675", violet:"#573281", cobalt:"#283f83", clover:"#346532",
+      lemon:"#796024", white:"#575962",
+    }))
+    backdrop.style.backgroundColor = colors.get(plate.palette) || "#373441"
+    const still = new Image()
+    still.alt = ""
+    still.onload = () => {
+      if (!frame.isConnected) return
+      backdrop.append(still)
+      summary.prepend(backdrop)
+    }
+    still.src = base + "static.png"
+    let video
+    summary.onpointerenter = () => {
+      if (!backdrop.isConnected || !matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches) return
+      if (!video) {
+        video = document.createElement("video")
+        video.muted = video.loop = video.playsInline = true
+        video.src = base + "asset.webm"
+        video.onplaying = () => { still.hidden = !video.hidden }
+        video.onerror = () => { still.hidden = false; video.hidden = true }
+        backdrop.append(video)
+      }
+      video.hidden = false
+      video.play().catch(() => {})
+    }
+    summary.onpointerleave = () => {
+      if (!video) return
+      video.pause()
+      video.hidden = true
+      still.hidden = false
+    }
+  }
+
+  function syncAppearance(profile, me) {
+    const key = "discord-appearance-" + me.id
+    const interval = 5 * 60 * 1000
+    let cached, timer, loading = false
+    try { cached = JSON.parse(sessionStorage.getItem(key)) } catch {}
+    if (cached?.id !== me.id) cached = null
+    renderAppearance(profile, cached ? { ...me, ...cached } : me)
+    async function refreshAppearance() {
+      clearTimeout(timer)
+      if (document.hidden || loading) return
+      const remaining = (cached?.checked || 0) + interval - Date.now()
+      if (remaining > 0) {
+        timer = setTimeout(refreshAppearance, remaining)
+        return
+      }
+      loading = true
+      try {
+        const res = await fetch("/api/me?avatar", { cache: "no-store" })
+        if (!res.ok) throw Error()
+        const data = await res.json()
+        if (data.id !== me.id) {
+          document.removeEventListener("visibilitychange", refreshAppearance)
+          return
+        }
+        const previous = cached || me
+        if (data.avatar !== previous.avatar || data.avatarDecoration !== previous.avatarDecoration ||
+            JSON.stringify(data.nameplate) !== JSON.stringify(previous.nameplate))
+          renderAppearance(profile, { ...me, ...data })
+        cached = { ...data, checked: Date.now() }
+        sessionStorage.setItem(key, JSON.stringify(cached))
+      } catch { /* Keep the current appearance until the next check. */ }
+      finally { loading = false }
+      timer = setTimeout(refreshAppearance, interval)
+    }
+    document.addEventListener("visibilitychange", refreshAppearance)
+    refreshAppearance()
+  }
+
+  function showProfile(me) {
+    const profile = document.createElement("details")
+    profile.className = "profile"
+    profile.innerHTML =
+      '<summary><span class="avatar-frame"></span><span class="username"></span></summary><a href="/auth/logout">Log out</a>'
     $("account").replaceWith(profile)
+    syncAppearance(profile, me)
     document.addEventListener("click", (event) => {
       if (!profile.contains(event.target)) profile.open = false
     })

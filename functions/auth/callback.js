@@ -1,4 +1,5 @@
 import { teamRole } from "../_lib/session.js";
+import { avatarFields } from "../_lib/avatar.js";
 // GET /auth/callback?code=...&state=...
 // Discord redirects here after the user approves the login.
 
@@ -71,10 +72,7 @@ export async function onRequestGet({ request, env }) {
   const payload = {
     id: user.id,
     username: user.username,
-    avatarDecoration: user.avatar_decoration_data?.asset || null,
-    avatar: user.avatar
-      ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${user.avatar.startsWith("a_") ? "gif" : "png"}?size=128`
-      : `https://cdn.discordapp.com/embed/avatars/${Number(user.discriminator) ? Number(user.discriminator) % 5 : Number((BigInt(user.id) >> 22n) % 6n)}.png`,
+    ...avatarFields(user),
     inServer,
     hasAccess,
     hasExclusive,

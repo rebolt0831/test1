@@ -12,7 +12,7 @@ body {
   --ink: #faf8f5;
   --soft: #bdbbb9;
   --line: #ffffff23;
-  --gold: #b47f50;
+  --gold: #e6bc92;
   --on-gold: #161618;
   background: var(--bg);
   color: var(--ink);
@@ -27,6 +27,7 @@ body.light {
   --ink: #201f20;
   --soft: #615a56;
   --line: #0002;
+  --gold: #b47f50;
 }
 button,
 input,
@@ -1789,6 +1790,8 @@ header .brand {
   min-width: 0;
 }
 .profile summary {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1797,6 +1800,34 @@ header .brand {
   border-radius: 10px;
   padding: 5px 10px 5px 5px;
   height: 40px;
+}
+.profile summary:has(.nameplate) {
+  color: white;
+  text-shadow: 0 1px 3px #000;
+}
+.profile .nameplate {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+}
+.nameplate img, .nameplate video {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  border-radius: 0;
+  object-fit: cover;
+  object-position: right center;
+}
+.nameplate [hidden] { display: none; }
+.nameplate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0002, #0007 38%, #0004 80%, #0002);
 }
 .profile summary::-webkit-details-marker {
   display: none;
