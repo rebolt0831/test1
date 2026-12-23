@@ -12,17 +12,29 @@ export async function onRequestGet({ request, env }) {
   if (payload && new URL(request.url).searchParams.has("avatar")) {
     const id = payload.id;
     if (!env.DISCORD_BOT_TOKEN || !/^\d+$/.test(id)) return Response.json({}, { status: 503, headers });
-    // Cache only public image fields. Never cache the session or Discord response.
-    const images = await remember(request, "avatar-" + id, 240, async () => {
-      const res = await fetch("https://discord.com/api/v10/users/" + id, {
+    // Only cache display fields, never the session, roles or full Discord response.
+    const guild = env.DISCORD_GUILD_ID
+    const appearance = await remember(request, "appearance-" + (guild || "global") + "-" + id, 240, async () => {
+      const discord = path => fetch("https://discord.com/api/v10/" + path, {
         headers: { Authorization: "Bot " + env.DISCORD_BOT_TOKEN },
         signal: AbortSignal.timeout(5000),
       });
-      if (!res.ok) return null;
-      const user = await res.json();
-      return user.id === id ? avatarFields(user) : null;
+      let member;
+      if (guild) {
+        const res = await discord("guilds/" + guild + "/members/" + id);
+        if (res.ok) member = await res.json();
+        else if (res.status !== 404) return null;
+      }
+      let user = member?.user;
+      if (!user) {
+        const res = await discord("users/" + id);
+        if (!res.ok) return null;
+        user = await res.json();
+      }
+      if (user.id !== id) return null;
+      return { ...avatarFields(user), displayName: member?.nick || user.global_name || user.username };
     }).catch(() => null);
-    return Response.json(images ? { id, ...images } : {}, { status: images ? 200 : 503, headers });
+    return Response.json(appearance ? { id, ...appearance } : {}, { status: appearance ? 200 : 503, headers });
   }
 
   const body = payload
@@ -30,6 +42,7 @@ export async function onRequestGet({ request, env }) {
         loggedIn: true,
         id: payload.id,
         username: payload.username,
+        displayName: payload.displayName || payload.username,
         avatar: payload.avatar || null,
         avatarDecoration: payload.avatarDecoration || null,
         nameplate: payload.nameplate || null,

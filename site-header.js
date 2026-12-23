@@ -136,8 +136,9 @@
     frame.innerHTML = '<span class="avatar"></span>'
     summary.querySelector(".avatar-frame").replaceWith(frame)
     const avatar = frame.firstChild
-    profile.querySelector(".username").textContent = me.username
-    avatar.textContent = me.username.slice(0, 1).toUpperCase()
+    const name = me.displayName || me.username
+    profile.querySelector(".username").textContent = name
+    avatar.textContent = Array.from(name)[0].toUpperCase()
     if (me.avatar) {
       const image = new Image()
       image.alt = ""
@@ -152,7 +153,6 @@
       decoration.src = `https://cdn.discordapp.com/avatar-decoration-presets/${me.avatarDecoration}.png?size=128`
     }
     summary.querySelector(".nameplate")?.remove()
-    summary.onpointerenter = summary.onpointerleave = null
     const plate = me.nameplate
     if (!/^nameplates\/(?:[\w-]+\/)+$/.test(plate?.asset)) return
     const base = "https://cdn.discordapp.com/assets/collectibles/" + plate.asset
@@ -171,28 +171,20 @@
       if (!frame.isConnected) return
       backdrop.append(still)
       summary.prepend(backdrop)
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return
+      const video = document.createElement("video")
+      video.muted = video.loop = video.playsInline = true
+      video.onplaying = () => { still.hidden = true }
+      const fallback = () => {
+        still.hidden = false
+        video.remove()
+      }
+      video.onerror = fallback
+      video.src = base + "asset.webm"
+      backdrop.append(video)
+      video.play().catch(fallback)
     }
     still.src = base + "static.png"
-    let video
-    summary.onpointerenter = () => {
-      if (!backdrop.isConnected || !matchMedia("(hover: hover) and (prefers-reduced-motion: no-preference)").matches) return
-      if (!video) {
-        video = document.createElement("video")
-        video.muted = video.loop = video.playsInline = true
-        video.src = base + "asset.webm"
-        video.onplaying = () => { still.hidden = !video.hidden }
-        video.onerror = () => { still.hidden = false; video.hidden = true }
-        backdrop.append(video)
-      }
-      video.hidden = false
-      video.play().catch(() => {})
-    }
-    summary.onpointerleave = () => {
-      if (!video) return
-      video.pause()
-      video.hidden = true
-      still.hidden = false
-    }
   }
 
   function syncAppearance(profile, me) {
@@ -220,7 +212,8 @@
           return
         }
         const previous = cached || me
-        if (data.avatar !== previous.avatar || data.avatarDecoration !== previous.avatarDecoration ||
+        if (data.displayName !== previous.displayName ||
+            data.avatar !== previous.avatar || data.avatarDecoration !== previous.avatarDecoration ||
             JSON.stringify(data.nameplate) !== JSON.stringify(previous.nameplate))
           renderAppearance(profile, { ...me, ...data })
         cached = { ...data, checked: Date.now() }
