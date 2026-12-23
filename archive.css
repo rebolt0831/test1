@@ -1873,8 +1873,7 @@ header .brand {
     }
   }
   header,
-  #app > :not(.grid),
-  #filterOptions:not([hidden]),
+  #app > :not(.grid, :where(#filters)),
   .profile[open] a,
   #modal[open],
   #drawer[open] nav,

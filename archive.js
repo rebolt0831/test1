@@ -337,7 +337,7 @@ function toggleFav(i) {
       button.classList.toggle("saved", fav.has(i))
       button.querySelector("svg").setAttribute("fill", fav.has(i) ? "currentColor" : "none")
     })
-  say(fav.has(i) ? "Saved to favourites" : "Removed from favourites", 1200)
+  say(fav.has(i) ? "Saved to favourites" : "Removed from favourites")
 }
 const uploadDate = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -439,7 +439,7 @@ function setupRows() {
       }
       // Let the eased slide cross card boundaries without snapping mid-frame.
       strip.style.scrollSnapType = "none"
-      const duration = 360 + 220 * Math.min(1, Math.abs(end - start) / strip.clientWidth)
+      const duration = 460 + 280 * Math.min(1, Math.abs(end - start) / strip.clientWidth)
       const began = performance.now()
       const slide = now => {
         if (!strip.isConnected) return stop()
@@ -533,15 +533,44 @@ function clearArchiveSearch() {
   input.dispatchEvent(new Event("input", { bubbles: true }))
   input.focus()
 }
+function toggleFilters() {
+  const panel = $("filterOptions")
+  const button = $("filterToggle")
+  const opening = button.getAttribute("aria-expanded") !== "true"
+  button.setAttribute("aria-expanded", String(opening))
+  panel.inert = !opening
+  const running = panel.getAnimations().find(a => a.id === "filter-slide")
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    running?.cancel()
+    panel.hidden = !opening
+    return
+  }
+  panel.hidden = false
+  if (running) {
+    running.reverse()
+    return
+  }
+  const slide = panel.animate(
+    [{ opacity: 0, translate: "0 6px" }, { opacity: 1, translate: "0 0" }],
+    { id: "filter-slide", duration: 240, easing: "ease-out", direction: opening ? "normal" : "reverse" },
+  )
+  slide.onfinish = () => { panel.hidden = panel.inert }
+}
+function clearFilters() {
+  $("query").value = ""
+  $("filters").dataset.tag = ""
+  $("filters").querySelectorAll("select").forEach(select => { select.selectedIndex = 0 })
+  filter()
+  $("filterToggle").focus({ preventScroll: true })
+  toggleFilters()
+}
 function searchArchive(options) {
   const input = $("query")
   if (!$("filters")) {
     openFilters = options
     location.hash = "browse/Newest//" + encodeURIComponent(input.value)
   } else if (options) {
-    const panel = $("filterOptions")
-    panel.hidden = !panel.hidden
-    $("filterToggle").setAttribute("aria-expanded", String(!panel.hidden))
+    toggleFilters()
   } else {
     filter()
     input.blur()
@@ -641,7 +670,7 @@ function browse(parts) {
     ]
       .map(([label, a, v]) => '<select aria-label="' + label + '">' + options(a, v) + "</select>")
       .join("") +
-    '<button onclick="location.hash=\'browse\';browse([])">Clear</button></div></div><div id="selectedTag"></div><div id="results"></div>'
+    '<button onclick="clearFilters()">Clear</button></div></div><div id="selectedTag"></div><div id="results"></div>'
   $("filters").dataset.tag = tag || ""
   $("filterToggle").setAttribute("aria-controls", "filterOptions")
   if (openFilters) {
