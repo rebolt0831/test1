@@ -345,8 +345,17 @@ const uploadDate = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "Europe/London",
 })
+function shownUpdate(p) {
+  return p.hidden?.includes("updated") ? 0 : Number(p.updated) || 0
+}
+function newestFirst(a, b) {
+  // Match the badge shown on each card, even when a new pack was also highlighted.
+  const group = p => recentlyUpdated(p) ? 1 : isNew(p) ? 2 : 0
+  const date = p => shownUpdate(p) || p.added || 0
+  return group(b) - group(a) || date(b) - date(a)
+}
 function cardDate(p) {
-  const changed = p.updated && !p.hidden?.includes("updated")
+  const changed = shownUpdate(p)
   const value = changed ? p.updated : p.added
   const date = new Date(Number(value))
   if (!value || !Number.isFinite(date.getTime())) return ""
@@ -684,6 +693,7 @@ function filter(event) {
         (p.show[1] && (s === "Under 1 GB" ? gb < 1 : s === "1–5 GB" ? gb >= 1 && gb <= 5 : gb > 5)))
     )
   })
+  if (o === "Newest") list.sort(newestFirst)
   if (o === "Oldest") list.reverse()
   if (o === "A–Z") list.sort((a, b) => a.title.localeCompare(b.title))
   $("results").innerHTML =

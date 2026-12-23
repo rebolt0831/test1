@@ -674,6 +674,7 @@ nav .on {
   color: var(--gold);
 }
 .archiveSearch #query {
+  color-scheme: dark;
   flex: 1;
   min-height: var(--search-control);
   background: transparent;
@@ -684,6 +685,14 @@ nav .on {
   font:
     500 16px/1.4 system-ui,
     sans-serif;
+}
+body.light .archiveSearch #query {
+  color-scheme: light;
+}
+.archiveSearch #query:is(:-webkit-autofill, :autofill) {
+  box-shadow: inset 0 0 0 1000px var(--bg);
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
 }
 .archiveSearch button span {
   position: absolute;
