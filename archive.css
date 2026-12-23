@@ -1230,21 +1230,32 @@ body.light #theme .moon {
 #selectedTag:not(:empty) {
   margin-bottom: 18px;
 }
-#filters:has(> #filterOptions[hidden]) {
-  display: none;
-}
 #filters {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: stretch;
+  grid-template-rows: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+}
+#filters[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  translate: 0 6px;
+}
+.filterClip {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #filters {
+    transition: grid-template-rows 300ms ease-in-out, opacity 300ms ease-in-out, translate 300ms ease-in-out;
+  }
 }
 #query {
   min-width: 0;
   width: 100%;
 }
-#filterOptions:not([hidden]) {
+#filterOptions {
   display: grid;
-  grid-column: 1/-1;
+  align-items: stretch;
   grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
   gap: 10px;
 }
@@ -1368,7 +1379,7 @@ nav a {
   font-size: clamp(17px, 1.15vw, 22px);
 }
 @media (max-width: 1200px) {
-  #filterOptions:not([hidden]) {
+  #filterOptions {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   header {
@@ -1382,7 +1393,7 @@ nav a {
   }
 }
 @media (max-width: 760px) {
-  #filterOptions:not([hidden]) {
+  #filterOptions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   header {

@@ -288,7 +288,7 @@ async function boot() {
     setupRows()
   }
 }
-function say(s, duration = 2450) {
+function say(s, duration = 2450, motion = 1) {
   const toast = $("toast")
   toast.textContent = s
   toast.getAnimations().forEach((a) => a.cancel())
@@ -296,8 +296,8 @@ function say(s, duration = 2450) {
     toast.animate(
       [
         { opacity: 0, translate: "0 18px", scale: 0.96 },
-        { opacity: 1, translate: "0 0", scale: 1, offset: 0.11 },
-        { opacity: 1, translate: "0 0", scale: 1, offset: 0.84 },
+        { opacity: 1, translate: "0 0", scale: 1, offset: 0.11 * motion },
+        { opacity: 1, translate: "0 0", scale: 1, offset: 1 - 0.16 * motion },
         { opacity: 0, translate: "0 10px", scale: 0.98 },
       ],
       { duration, easing: "linear", fill: "forwards" },
@@ -337,7 +337,7 @@ function toggleFav(i) {
       button.classList.toggle("saved", fav.has(i))
       button.querySelector("svg").setAttribute("fill", fav.has(i) ? "currentColor" : "none")
     })
-  say(fav.has(i) ? "Saved to favourites" : "Removed from favourites")
+  say(fav.has(i) ? "Saved to favourites" : "Removed from favourites", 2450, 0.65)
 }
 const uploadDate = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -534,27 +534,10 @@ function clearArchiveSearch() {
   input.focus()
 }
 function toggleFilters() {
-  const panel = $("filterOptions")
   const button = $("filterToggle")
   const opening = button.getAttribute("aria-expanded") !== "true"
   button.setAttribute("aria-expanded", String(opening))
-  panel.inert = !opening
-  const running = panel.getAnimations().find(a => a.id === "filter-slide")
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    running?.cancel()
-    panel.hidden = !opening
-    return
-  }
-  panel.hidden = false
-  if (running) {
-    running.reverse()
-    return
-  }
-  const slide = panel.animate(
-    [{ opacity: 0, translate: "0 6px" }, { opacity: 1, translate: "0 0" }],
-    { id: "filter-slide", duration: 240, easing: "ease-out", direction: opening ? "normal" : "reverse" },
-  )
-  slide.onfinish = () => { panel.hidden = panel.inert }
+  $("filters").inert = !opening
 }
 function clearFilters() {
   $("query").value = ""
@@ -638,7 +621,7 @@ function browse(parts) {
   const years = [...new Set(packs.flatMap((p) => p.years))].sort().reverse()
   app.innerHTML =
     hero(browseTitle(), copy.eyebrow, "archiveTitle", searchBar(q)) +
-    '<div id="returnLink"></div><div class="tools" id="filters"><div id="filterOptions" hidden>' +
+    '<div id="returnLink"></div><div id="filters" inert><div class="filterClip"><div class="tools" id="filterOptions">' +
     [
       ["Category", ["All scenepacks", ...groups], groups[c]],
       ["Year", ["Year", ...years], y],
@@ -670,7 +653,7 @@ function browse(parts) {
     ]
       .map(([label, a, v]) => '<select aria-label="' + label + '">' + options(a, v) + "</select>")
       .join("") +
-    '<button onclick="clearFilters()">Clear</button></div></div><div id="selectedTag"></div><div id="results"></div>'
+    '<button onclick="clearFilters()">Clear</button></div></div></div><div id="selectedTag"></div><div id="results"></div>'
   $("filters").dataset.tag = tag || ""
   $("filterToggle").setAttribute("aria-controls", "filterOptions")
   if (openFilters) {
