@@ -190,38 +190,61 @@
   function syncAppearance(profile, me) {
     const key = "discord-appearance-" + me.id
     const interval = 30 * 60 * 1000
-    let cached, timer, loading = false
-    try { cached = JSON.parse(sessionStorage.getItem(key)) } catch {}
-    if (cached?.id !== me.id) cached = null
-    renderAppearance(profile, cached ? { ...me, ...cached } : me)
+    let cached, timer, loading = false, stopped = false
+    function readShared() {
+      try {
+        const data = JSON.parse(localStorage.getItem(key))
+        if (data?.id === me.id && Number.isFinite(data.checked) && data.checked <= Date.now() &&
+            data.checked > (cached?.checked || 0)) apply(data)
+      } catch { /* Use the in-memory timer when browser storage is disabled. */ }
+    }
+    function apply(data) {
+      const previous = cached
+      const { displayName, avatar, avatarDecoration, nameplate, checked } = data
+      cached = { id: me.id, displayName, avatar, avatarDecoration, nameplate, checked }
+      if (!previous || displayName !== previous.displayName || avatar !== previous.avatar ||
+          avatarDecoration !== previous.avatarDecoration ||
+          JSON.stringify(nameplate) !== JSON.stringify(previous.nameplate))
+        renderAppearance(profile, { ...me, ...cached })
+    }
+    const remaining = () => (cached?.checked || 0) + interval - Date.now()
+    async function checkOnce() {
+      // A different tab may have refreshed while this one was waiting for the lock.
+      readShared()
+      if (document.hidden || remaining() > 0) return
+      let data = cached || me
+      try {
+        const res = await fetch("/api/me?avatar", { cache: "no-store", signal: AbortSignal.timeout(15000) })
+        if (res.ok) {
+          data = await res.json()
+          if (data.id !== me.id) {
+            stopped = true
+            return
+          }
+        }
+      } catch { /* Keep the last appearance and share the retry delay too. */ }
+      apply({ ...data, checked: Date.now() })
+      try { localStorage.setItem(key, JSON.stringify(cached)) } catch {}
+    }
     async function refreshAppearance() {
       clearTimeout(timer)
-      if (document.hidden || loading) return
-      const remaining = (cached?.checked || 0) + interval - Date.now()
-      if (remaining > 0) {
-        timer = setTimeout(refreshAppearance, remaining)
-        return
+      if (document.hidden || loading || stopped) return
+      readShared()
+      if (remaining() <= 0) {
+        loading = true
+        try {
+          if (navigator.locks) await navigator.locks.request(key, checkOnce)
+          else await checkOnce()
+        } finally { loading = false }
       }
-      loading = true
-      try {
-        const res = await fetch("/api/me?avatar", { cache: "no-store" })
-        if (!res.ok) throw Error()
-        const data = await res.json()
-        if (data.id !== me.id) {
-          document.removeEventListener("visibilitychange", refreshAppearance)
-          return
-        }
-        const previous = cached || me
-        if (data.displayName !== previous.displayName ||
-            data.avatar !== previous.avatar || data.avatarDecoration !== previous.avatarDecoration ||
-            JSON.stringify(data.nameplate) !== JSON.stringify(previous.nameplate))
-          renderAppearance(profile, { ...me, ...data })
-        cached = { ...data, checked: Date.now() }
-        sessionStorage.setItem(key, JSON.stringify(cached))
-      } catch { /* Keep the current appearance until the next check. */ }
-      finally { loading = false }
-      timer = setTimeout(refreshAppearance, interval)
+      if (!document.hidden && !stopped)
+        timer = setTimeout(refreshAppearance, Math.max(1, remaining()))
     }
+    readShared()
+    if (!cached) renderAppearance(profile, me)
+    window.addEventListener("storage", event => {
+      if (event.key === key) refreshAppearance()
+    })
     document.addEventListener("visibilitychange", refreshAppearance)
     refreshAppearance()
   }
