@@ -23,13 +23,13 @@ async function discord(env, path, patch) {
   return response.json()
 }
 
-async function requestAccess(env, userId) {
+async function requestAccess(env, user) {
   if (!env.DISCORD_GUILD_ID || !env.DISCORD_BOT_TOKEN) return {}
   const roles = (env.DISCORD_EXCLUSIVE_ROLE_IDS || "").split(",").map(id => id.trim()).filter(Boolean)
-  const member = await discord(env, "guilds/" + env.DISCORD_GUILD_ID + "/members/" + userId).catch(() => null)
+  const member = await discord(env, "guilds/" + env.DISCORD_GUILD_ID + "/members/" + user.id).catch(() => null)
   const current = Array.isArray(member?.roles) ? member.roles : []
   return {
-    unlimited: teamRole(current) === "owner",
+    unlimited: teamRole(current, user) === "owner",
     priority: Boolean(member?.premium_since || current.some(id => roles.includes(id))),
   }
 }
@@ -122,7 +122,7 @@ export async function onRequestPost({ request, env }) {
     return out
   }
 
-  const { unlimited, priority } = await requestAccess(env, payload.id)
+  const { unlimited, priority } = await requestAccess(env, payload)
   const id = await dailyId(unlimited ? crypto.randomUUID() : payload.id)
   const key = "request:" + id
   const limit = () =>

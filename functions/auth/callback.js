@@ -63,7 +63,11 @@ export async function onRequestGet({ request, env }) {
     if (role) { hasAccess = true; hasExclusive = true; } // team gets everything
   }
 
-  // 4. Sign a session cookie
+  // Keep the signed expiry and browser lifetime in sync. Use the shorter
+  // lifetime if Discord couldn't confirm membership and roles.
+  const issuedAt = Date.now();
+  const staffSeconds = 30 * 86400;
+  const seconds = role || !inServer ? staffSeconds : 90 * 86400;
   const payload = {
     id: user.id,
     username: user.username,
@@ -74,7 +78,8 @@ export async function onRequestGet({ request, env }) {
     hasAccess,
     hasExclusive,
     isAdmin, role,
-    exp: Date.now() + 1000 * 60 * 60 * 24 * 30, // 30 days
+    staffUntil: issuedAt + staffSeconds * 1000,
+    exp: issuedAt + seconds * 1000,
   };
   const token = await signSession(payload, env.SESSION_SECRET);
 
@@ -83,7 +88,7 @@ export async function onRequestGet({ request, env }) {
     status: 302,
     headers: {
       Location: redirectTo,
-      "Set-Cookie": `session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`,
+      "Set-Cookie": `session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${seconds}`,
     },
   });
 }

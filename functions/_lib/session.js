@@ -70,7 +70,9 @@ const staff = [
   ["creator", "1267678045968269323"],
 ];
 
-export function teamRole(roles) {
+export function teamRole(roles, session) {
+  // A promotion during a longer member session cannot extend staff access.
+  if (session?.staffUntil && Date.now() >= session.staffUntil) return null;
   return staff.find(([,id]) => roles.includes(id))?.[0] || null;
 }
 
@@ -81,7 +83,7 @@ export async function liveRole(user, env) {
       `https://discord.com/api/v10/guilds/${env.DISCORD_GUILD_ID}/members/${user.id}`,
       { headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` } }
     );
-    return r.ok ? teamRole((await r.json()).roles || []) : null;
+    return r.ok ? teamRole((await r.json()).roles || [], user) : null;
   } catch { return null; }
 }
 

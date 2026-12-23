@@ -6,7 +6,7 @@
 //     this user currently holds a booster/admin role. Ex-boosters are locked out
 //     immediately; new boosters get in without re-logging.
 //  2. FALLBACK (no bot token): trusts the role snapshot stored in the login
-//     session cookie (up to 7 days old).
+//     session cookie for non-staff boosters (up to 90 days old).
 
 import { verifySession, getCookie, teamRole } from "../_lib/session.js";
 import { catalogue, visibleCatalogue } from "../_lib/edge.js";
@@ -67,7 +67,7 @@ async function liveRoleCheck(payload, env) {
 
     return (
       roles.some((x) => exclusiveRoles.includes(x)) ||
-      !!teamRole(roles)
+      !!teamRole(roles, payload)
     );
   } catch (e) {
     return !!payload.hasExclusive && !payload.isAdmin && !payload.role;

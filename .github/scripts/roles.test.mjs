@@ -8,6 +8,7 @@ import {onRequestPost as save} from '../../functions/api/admin/save.js'
 import {onRequest as history} from '../../functions/api/admin/history.js'
 import {onRequest as site} from '../../functions/api/site.js'
 import {onRequestGet as check} from '../../functions/api/admin/check.js'
+import {onRequestGet as login} from '../../functions/auth/callback.js'
 import {onRequestGet as staff} from '../../functions/api/admin/catalogue.js'
 import {onRequestGet as main} from '../../functions/api/packs.js'
 import {onRequestGet as exclusive} from '../../functions/api/exclusive-packs.js'
@@ -29,6 +30,33 @@ const request=new Request(origin+'/'+path,{headers:{origin,cookie},method:data?'
 const r=await fn({request,env}); const v=await r.json()
 assert.equal(r.status,status,JSON.stringify(v));return v}
 const owner='1217571277452349480',admin='1271935491431858278',creator='1267678045968269323'
+const previousFetch=global.fetch
+const realNow=Date.now
+const start=Date.now()
+const day=86400000
+try {
+  for(const [ids,days] of [[[],90],[['booster'],90],[[creator],30],[[admin],30],[[owner],30],[[creator,'booster'],30],[[owner,admin,'booster'],30],[null,30]]){
+    Date.now=()=>start
+    global.fetch=async url=>url.endsWith('/token') ? Response.json({access_token:'test'}) :
+      url.endsWith('/@me') ? Response.json({id:'1',username:'test'}) :
+      ids ? Response.json({roles:ids}) : new Response(null,{status:503})
+    const response=await login({request:new Request('https://example.org/auth/callback?code=test'),
+      env:{...env,DISCORD_EXCLUSIVE_ROLE_IDS:'booster'}})
+    const cookie=response.headers.get('set-cookie')
+    assert.ok(cookie.endsWith('Max-Age='+days*86400))
+    const token=cookie.slice('session='.length,cookie.indexOf(';'))
+    const session=await verifySession(token,env.SESSION_SECRET)
+    assert.equal(session.exp,start+days*day)
+    Date.now=()=>start+31*day
+    assert.equal(teamRole([owner],session),null)
+    assert.equal(Boolean(await verifySession(token,env.SESSION_SECRET)),days===90)
+    Date.now=()=>start+91*day
+    assert.equal(await verifySession(token,env.SESSION_SECRET),null)
+  }
+} finally {
+  Date.now=realNow
+  global.fetch=previousFetch
+}
 roles=['old'];await run(check,null,403)
 roles=[creator,owner,admin];assert.equal((await run(check)).role,'owner')
 const pack={id:'p',title:'first',img:'example',link:'https://mega.nz/old'}
