@@ -13,6 +13,7 @@ body {
   --soft: #bdbbb9;
   --line: #ffffff23;
   --gold: #e6bc92;
+  --on-gold: #161618;
   background: var(--bg);
   color: var(--ink);
   margin: 0;
@@ -26,7 +27,6 @@ body.light {
   --ink: #201f20;
   --soft: #615a56;
   --line: #0002;
-  --gold: #895126;
 }
 button,
 input,
@@ -719,7 +719,7 @@ body.light .archiveSearch #query {
   font-size: 10px;
   line-height: 16px;
   min-width: 16px;
-  color: var(--bg);
+  color: var(--on-gold);
   background: var(--gold);
   border-radius: 10px;
 }
@@ -1670,7 +1670,7 @@ header .row {
   }
   #filterOptions option:hover,
   #filterOptions option:focus-visible {
-    color: var(--bg);
+    color: var(--on-gold);
     background: var(--gold);
   }
 }
@@ -1832,7 +1832,7 @@ header .brand {
   border-radius: 50%;
   overflow: hidden;
   background: var(--gold);
-  color: var(--bg);
+  color: var(--on-gold);
   font-weight: 600;
 }
 .avatar img {
