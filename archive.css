@@ -45,9 +45,6 @@ body.light .primary:hover {
 body.light input[type="checkbox"] {
   accent-color: var(--gold);
 }
-body.light .arrows button {
-  border-color: var(--gold);
-}
 button,
 input,
 select,
@@ -159,6 +156,14 @@ footer {
   border: none;
   padding: 8px 0;
 }
+.split > .plain,
+#returnLink > .plain {
+  color: var(--ink);
+}
+.split > .plain:is(:hover, :focus-visible),
+#returnLink > .plain:is(:hover, :focus-visible) {
+  color: var(--gold);
+}
 .hero {
   background:
     linear-gradient(90deg, #0a090be8, transparent 80%),
@@ -228,10 +233,6 @@ img {
   .categories > a:hover::after {
     box-shadow: inset 0 0 0 2px var(--gold);
   }
-  body.light .card a:hover .art::after,
-  body.light .categories > a:hover::after {
-    box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 0 4px #24130880;
-  }
 }
 .heart,
 .badge {
@@ -298,8 +299,8 @@ img {
   width: 38px;
   padding: 0;
   background: transparent;
-  color: var(--gold);
-  border-color: color-mix(in srgb, var(--gold) 45%, transparent);
+  color: var(--ink);
+  border-color: currentColor;
 }
 .arrows button:first-child svg {
   transform: rotate(180deg);
@@ -308,9 +309,9 @@ img {
   opacity: 0.35;
   cursor: default;
 }
-.arrows button:enabled:hover {
+.arrows button:enabled:is(:hover, :focus-visible) {
   background: var(--panel);
-  border-color: var(--gold);
+  color: var(--gold);
 }
 @media (max-width: 720px) {
   .rail h2 {

@@ -77,10 +77,6 @@ function packTitle(pack) {
   return pack.title && pack.title.trim() ? pack.title.trim() : formatTitle(pack.img)
 }
 
-function linkType(link) {
-  return link.includes("/folder/") ? "Folder" : "File"
-}
-
 const KEYWORD_TAGS = [
   ["interview", "Interviews"],
   ["podcast", "Podcasts"],
@@ -212,7 +208,6 @@ function buildCatalogue(data) {
       values,
       show,
       img: esc(imgSrc(p.img)),
-      folder: linkType(p.link) === "Folder",
       id: String(p.id || p.img),
     }
   })
@@ -799,8 +794,6 @@ function detail(p) {
     (p.video ? '<video controls muted playsinline src="' + esc(p.video) + '"></video>' : "") +
     '</div><div><div class="packHeading"><span class="label">' +
     esc(activeCat) +
-    " · " +
-    (p.folder ? "MEGA folder" : "Single video") +
     "</span><h1>" +
     esc(p.title) +
     "</h1></div>" +
