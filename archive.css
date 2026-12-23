@@ -12,7 +12,7 @@ body {
   --ink: #faf8f5;
   --soft: #bdbbb9;
   --line: #ffffff23;
-  --gold: #e6bc92;
+  --gold: #b47f50;
   --on-gold: #161618;
   background: var(--bg);
   color: var(--ink);
@@ -1822,6 +1822,18 @@ header .brand {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.avatar-frame {
+  position: relative;
+  flex: none;
+}
+.avatar-frame .avatar-decoration {
+  position: absolute;
+  inset: -10%;
+  width: 120%;
+  height: 120%;
+  border-radius: 0;
+  pointer-events: none;
 }
 .avatar {
   display: grid;

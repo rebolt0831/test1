@@ -13,6 +13,7 @@ export async function onRequestGet({ request, env }) {
         id: payload.id,
         username: payload.username,
         avatar: payload.avatar || null,
+        avatarDecoration: payload.avatarDecoration || null,
         inServer: !!payload.inServer,
         hasAccess: !!payload.hasAccess,
         hasExclusive: !!payload.hasExclusive,

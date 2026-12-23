@@ -133,7 +133,7 @@
     const profile = document.createElement("details")
     profile.className = "profile"
     profile.innerHTML =
-      '<summary><span class="avatar"></span><span class="username"></span></summary><a href="/auth/logout">Log out</a>'
+      '<summary><span class="avatar-frame"><span class="avatar"></span></span><span class="username"></span></summary><a href="/auth/logout">Log out</a>'
     const avatar = profile.querySelector(".avatar")
     profile.querySelector(".username").textContent = me.username
     avatar.textContent = me.username.slice(0, 1).toUpperCase()
@@ -142,6 +142,13 @@
       image.alt = ""
       image.onload = () => avatar.replaceChildren(image)
       image.src = me.avatar.replace(/(\/a_[a-f0-9]+)\.png/i, "$1.gif")
+    }
+    if (me.avatarDecoration && /^[\w-]+$/.test(me.avatarDecoration)) {
+      const decoration = new Image()
+      decoration.alt = ""
+      decoration.className = "avatar-decoration"
+      decoration.onload = () => avatar.after(decoration)
+      decoration.src = `https://cdn.discordapp.com/avatar-decoration-presets/${me.avatarDecoration}.png?size=128`
     }
     $("account").replaceWith(profile)
     document.addEventListener("click", (event) => {
