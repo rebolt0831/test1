@@ -413,14 +413,42 @@ function setupRows() {
       next.disabled = strip.scrollLeft >= strip.scrollWidth - strip.clientWidth - 1
     }
     const stride = () =>
-      strip.firstElementChild.offsetWidth + parseFloat(getComputedStyle(strip).columnGap)
+      strip.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(strip).columnGap)
+    let frame = null, target = 0
+    const stop = () => {
+      if (frame === null) return
+      cancelAnimationFrame(frame)
+      frame = null
+      strip.style.removeProperty("scroll-snap-type")
+    }
+    for (const event of ["pointerdown", "wheel", "keydown"])
+      strip.addEventListener(event, stop, { passive: true })
     const move = (dir) => {
       const step = stride()
-      const count = Math.round(strip.clientWidth / step)
-      strip.scrollBy({
-        left: step * count * dir,
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-      })
+      const count = Math.max(1, Math.round(strip.clientWidth / step))
+      const start = strip.scrollLeft
+      const index = Math.round((frame === null ? start : target) / step)
+      const end = Math.max(0, Math.min(strip.scrollWidth - strip.clientWidth, (index + dir * count) * step))
+      if (frame !== null && end === target) return
+      if (frame !== null) cancelAnimationFrame(frame)
+      target = end
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches || Math.abs(end - start) < 1) {
+        strip.scrollLeft = end
+        stop()
+        return
+      }
+      // Let the eased slide cross card boundaries without snapping mid-frame.
+      strip.style.scrollSnapType = "none"
+      const duration = 360 + 220 * Math.min(1, Math.abs(end - start) / strip.clientWidth)
+      const began = performance.now()
+      const slide = now => {
+        if (!strip.isConnected) return stop()
+        const t = Math.min(1, Math.max(0, (now - began) / duration))
+        strip.scrollLeft = start + (end - start) * (1 - Math.cos(Math.PI * t)) / 2
+        if (t < 1) frame = requestAnimationFrame(slide)
+        else stop()
+      }
+      frame = requestAnimationFrame(slide)
     }
     prev.onclick = () => move(-1)
     next.onclick = () => move(1)
