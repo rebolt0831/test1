@@ -856,7 +856,8 @@ function visibilityControl(item,category=false){
   box.type="checkbox"
   box.checked=!!item.unlisted
   box.onchange=()=>{item.unlisted=box.checked}
-  label.append(box,category?"Hide category and all its packs":"Hide pack")
+  label.append(box,category?"Hide category":"Hide pack")
+  if(category)label.title="Packs stay visible if they belong to another visible category."
   return label
 }
 

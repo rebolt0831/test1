@@ -5,7 +5,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
   if (!env.CF_ACCOUNT_ID || !env.CF_ANALYTICS_TOKEN || !env.SCENEAGB_KV) return empty()
   try {
     const { packs, version } = visibleCatalogue(await catalogue(request, env.SCENEAGB_KV))
-    const key = new Request(new URL("/api/trending?ranking=3&v=" + version, request.url))
+    const key = new Request(new URL("/api/trending?ranking=4&v=" + version, request.url))
     const hit = await caches.default.match(key)
     if (hit) return hit
     const res = await fetch(

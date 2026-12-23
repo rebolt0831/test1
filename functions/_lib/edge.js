@@ -57,10 +57,18 @@ export async function catalogue(request, kv, exclusive = false) {
 // Filter after reading the shared cache so staff can still restore hidden items.
 export function visibleCatalogue({ packs = [], categories = [], version }) {
   const hidden = new Set(categories.filter(c => c.unlisted).map(c => c.name.trim()))
+  const listed = categories.filter(c => !c.unlisted)
+  const names = new Set(listed.map(c => (typeof c === "string" ? c : c.name).trim()))
   return {
     version,
-    categories: categories.filter(c => !c.unlisted),
-    packs: packs.filter(p => !p.unlisted &&
-      ![p.category, ...(p.also || [])].some(name => hidden.has(name?.trim()))),
+    categories: listed,
+    packs: packs.flatMap(p => {
+      if (p.unlisted) return []
+      const memberships = [p.category, ...(p.also || [])].map(name => name?.trim())
+      if (!memberships.some(name => hidden.has(name))) return [p]
+      // Promote the first visible category only in the public response.
+      const [category, ...also] = memberships.filter(name => names.has(name) && !hidden.has(name))
+      return category ? [{ ...p, category, also }] : []
+    }),
   }
 }

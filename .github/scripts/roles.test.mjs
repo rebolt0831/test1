@@ -98,6 +98,20 @@ roles=[owner]
 await run(save,{...hiddenForm,categories:[category],exclusivePacks:form.exclusivePacks})
 assert.equal((await run(main)).packs.length,3)
 assert.equal((await run(exclusive)).packs.length,1)
+const shared={...pack,category:'Film',also:['Interviews','Tour']}
+const mixed=[shared,{...shared,id:'second',category:'Interviews',also:['Film']},
+  {...shared,id:'solo',also:[]},{...shared,id:'manual',unlisted:true}]
+const cats=[{name:'Film',unlisted:true},{name:'Interviews'},{name:'Tour',unlisted:true}]
+await run(save,{fullCatalogue:true,baseVersion:Number(kv.get('site-version')),
+  packs:mixed,exclusivePacks:mixed,categories:cats,exclusiveCategories:cats})
+for(const endpoint of [main,exclusive]){
+  const publicData=await run(endpoint)
+  assert.deepEqual(publicData.categories.map(c=>c.name),['Interviews'])
+  assert.deepEqual(publicData.packs.map(p=>[p.id,p.category,p.also]),
+    [['p','Interviews',[]],['second','Interviews',[]]])
+}
+assert.equal((await run(staff)).packs[0].category,'Film')
+assert.deepEqual((await run(staff)).packs[0].also,['Interviews','Tour'])
 roles=[]
 await run(staff,null,403)
 await run(check,null,403)

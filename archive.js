@@ -1175,7 +1175,8 @@ function editPack() {
         )
       const saved = snapshot(),
         ranking = trending.map((p) => p.id)
-      catalogue.packs[pack.index] = result.pack
+      // Inline edits return the stored pack, including any hidden memberships.
+      catalogue.packs[pack.index] = { ...result.pack, category: original.category, also: original.also }
       catalogue.version = result.version
       buildCatalogue(catalogue)
       restore(saved)
