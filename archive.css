@@ -776,6 +776,15 @@ body.light .archiveSearch #query {
 .megaAction {
   display: grid;
 }
+.megaAction button {
+  background: var(--gold);
+  color: var(--on-gold);
+  border-color: transparent;
+  font-weight: bold;
+}
+.megaAction button:hover {
+  background: color-mix(in srgb, var(--gold) 80%, white);
+}
 .art {
   background: linear-gradient(120deg, var(--panel), var(--line));
 }
