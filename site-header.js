@@ -256,16 +256,49 @@
       '<summary><span class="avatar-frame"></span><span class="username"></span></summary><a href="/auth/logout">Log out</a>'
     $("account").replaceWith(profile)
     syncAppearance(profile, me)
+    const summary = profile.querySelector("summary")
+    const logout = profile.querySelector("a")
+    let slide
+    function setOpen(open) {
+      if (open === (profile.open && !logout.inert)) return
+      logout.inert = !open
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        slide?.cancel()
+        slide = null
+        profile.classList.remove("closing")
+        profile.open = open
+        return
+      }
+      profile.open = true
+      profile.classList.toggle("closing", !open)
+      if (slide) {
+        slide.reverse()
+        return
+      }
+      slide = logout.animate(
+        [{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "translateY(0)" }],
+        { duration: 210, easing: "ease-out", direction: open ? "normal" : "reverse" },
+      )
+      slide.onfinish = () => {
+        profile.open = !logout.inert
+        profile.classList.remove("closing")
+        slide = null
+      }
+    }
+    summary.addEventListener("click", event => {
+      event.preventDefault()
+      setOpen(!profile.open || logout.inert)
+    })
     document.addEventListener("click", (event) => {
-      if (!profile.contains(event.target)) profile.open = false
+      if (!profile.contains(event.target)) setOpen(false)
     })
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && profile.open) {
-        profile.open = false
-        profile.querySelector("summary").focus()
+        setOpen(false)
+        summary.focus()
       }
     })
-    window.addEventListener("hashchange", () => (profile.open = false))
+    window.addEventListener("hashchange", () => setOpen(false))
     if (me.isAdmin || me.role) {
       const admin = document.createElement("a")
       admin.href = "/admin/"

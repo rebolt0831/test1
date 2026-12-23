@@ -228,6 +228,10 @@ img {
   .categories > a:hover::after {
     box-shadow: inset 0 0 0 2px var(--gold);
   }
+  body.light .card a:hover .art::after,
+  body.light .categories > a:hover::after {
+    box-shadow: inset 0 0 0 3px var(--gold), inset 0 0 0 4px #24130880;
+  }
 }
 .heart,
 .badge {
@@ -337,7 +341,7 @@ img {
   grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
   gap: 5%;
   max-width: none;
-  margin: 18px auto 58px;
+  margin: 8px auto 58px;
 }
 .detail h1 {
   margin: 12px 0 20px;
@@ -1315,6 +1319,12 @@ body.light #theme .moon {
 .detail .tools button {
   padding: 13px 16px;
 }
+#app > .split:has(+ .detail) {
+  margin-bottom: 8px;
+}
+#app > .split:has(+ .detail) .plain {
+  font-size: 13px;
+}
 @media (min-width: 721px) {
   body:has(#app > .detail) header {
     margin-bottom: 16px;
@@ -1322,7 +1332,7 @@ body.light #theme .moon {
 }
 @media (max-width: 720px) {
   #app > .split:has(+ .detail) {
-    margin: 0 0 6px;
+    margin: 0 0 4px;
   }
   .detail {
     display: flex;
@@ -1877,7 +1887,7 @@ header .brand {
   border-width: 0 1.5px 1.5px 0;
   transform: translateY(-2px) rotate(45deg);
 }
-.profile[open] summary::after {
+.profile[open]:not(.closing) summary::after {
   transform: translateY(2px) rotate(225deg);
 }
 
@@ -1967,7 +1977,6 @@ header .brand {
   }
   header,
   #app > :not(.grid, :where(#filters)),
-  .profile[open] a,
   #modal[open],
   #drawer[open] nav,
   .wrap,
@@ -2032,7 +2041,7 @@ header .brand {
   transition: border-color 0.16s;
 }
 .profile summary:hover::before,
-.profile[open] summary::before {
+.profile[open]:not(.closing) summary::before {
   border-color: var(--gold);
 }
 .profile summary:focus:not(:focus-visible) {
