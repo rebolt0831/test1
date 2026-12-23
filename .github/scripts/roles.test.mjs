@@ -8,6 +8,9 @@ import {onRequestPost as save} from '../../functions/api/admin/save.js'
 import {onRequest as history} from '../../functions/api/admin/history.js'
 import {onRequest as site} from '../../functions/api/site.js'
 import {onRequestGet as check} from '../../functions/api/admin/check.js'
+import {onRequestGet as staff} from '../../functions/api/admin/catalogue.js'
+import {onRequestGet as main} from '../../functions/api/packs.js'
+import {onRequestGet as exclusive} from '../../functions/api/exclusive-packs.js'
 new Function(fs.readFileSync('admin/index.html','utf8').split('<script>')[1].split('</script>')[0])
 const sql=new DatabaseSync(':memory:')
 const db={prepare(q){let a=[];return {bind(...args){a=args;return this},run(){return sql.prepare(q).run(...a)},first(){return sql.prepare(q).get(...a)},all(){return {results:sql.prepare(q).all(...a)}}}},batch(ss){return ss.map(s=>s.run())}}
@@ -73,7 +76,30 @@ const cleared=storedPack()
 delete cleared.highlightedAt
 await bulk(cleared)
 assert.equal(storedPack().highlightedAt,undefined)
+const category=JSON.parse(kv.get('categories'))[0]
+const hiddenForm={...form,fullCatalogue:true,baseVersion:Number(kv.get('site-version')),
+  categories:[{...category,unlisted:true}],
+  packs:[{...pack,category:'new'},{...pack,id:'secondary',also:['new']},{...pack,id:'visible'}],
+  exclusivePacks:[{...pack,id:'e',unlisted:true}]}
+await run(save,{...hiddenForm,categories:[{...category,unlisted:true,name:'rename'}]},403)
+await run(save,hiddenForm)
+hiddenForm.baseVersion++
+assert.deepEqual((await run(main)).packs.map(p=>p.id),['visible'])
+assert.deepEqual((await run(main)).categories,[])
+assert.deepEqual((await run(exclusive)).packs,[])
+assert.equal((await run(staff)).packs.length,3)
+assert.equal((await run(staff,null,200,'?exclusive')).packs[0].unlisted,true)
+await run(save,{...hiddenForm,fullCatalogue:false,packs:[]},400)
+roles=[creator]
+await run(save,{...hiddenForm,categories:[category]},403)
+await run(save,{...hiddenForm,packs:[...hiddenForm.packs,{...pack,id:'draft',unlisted:true}]},403)
+await run(save,{...hiddenForm,exclusivePacks:form.exclusivePacks},403)
+roles=[owner]
+await run(save,{...hiddenForm,categories:[category],exclusivePacks:form.exclusivePacks})
+assert.equal((await run(main)).packs.length,3)
+assert.equal((await run(exclusive)).packs.length,1)
 roles=[]
+await run(staff,null,403)
 await run(check,null,403)
 await run(history,null,403)
 await run(save,form,403)

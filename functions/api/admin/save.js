@@ -126,6 +126,7 @@ async function handle({ request, env }) {
     return "h" + x.toString(36);
   };
   const cleanPack = (p) => ({
+    unlisted: p.unlisted === true,
     id: String(p.id || hashId((p.img || "") + "|" + (p.link || ""))).slice(0, 40),
     img: String(p.img || "").slice(0, 300),
     link: String(p.link || "").slice(0, 500),
@@ -149,6 +150,7 @@ async function handle({ request, env }) {
     if (typeof c === "string") return { id: "h" + c.slice(0, 30), name: c.slice(0, 60), img: "" };
     return {
       id: String(c.id || ("c-" + (c.name || ""))).slice(0, 70),
+      unlisted: c.unlisted === true,
       name: String(c.name || "").slice(0, 60),
       img: String(c.img || "").slice(0, 300),
       added: Number(c.added) || 0,
@@ -166,19 +168,23 @@ async function handle({ request, env }) {
     const isPack=key.endsWith("packs");
     const source=({packs,categories,"exclusive-packs":exclusivePacks,"exclusive-categories":exclusiveCategories})[key];
     const stored=await env.SCENEAGB_KV.get(key,"json") || [];
+    // Older editors load the public lists and could save a filtered list as a deletion.
+    if (!body.fullCatalogue && stored.some(item=>item.unlisted))
+      return Response.json({error:"Reload the admin panel to include hidden items."},{status:400});
     const before=isPack ? stored.map(cleanPack) : cleanCats(stored);
     if (source.length!==items.length || new Set(items.map(p=>p.id)).size!==items.length)
       return Response.json({error:"Check for incomplete items, duplicate IDs or catalogue limits."},{status:400});
     const delta=changes(key,before,items);
     if (!delta.length) continue;
-    if ((!isPack && role!=="owner") || (role==="creator" && delta.some(e=>e.operation!=="Added")))
+    const visibilityOnly = role==="admin" && delta.every(e=>e.operation==="Edited" && e.fields.length===1 && e.fields[0]==="unlisted");
+    if ((!isPack && role!=="owner" && !visibilityOnly) || (role==="creator" && delta.some(e=>e.operation!=="Added")))
       return Response.json({error:"Insufficient permissions"},{status:403});
     if(isPack){
       const cats=key==="packs"?cleanCategories:cleanExclusiveCategories;
       const valid=name=>!name || cats.some(c=>c.name===name);
       for(const p of items){
         const old=before.find(o=>o.id===p.id);
-        if(role==="creator" && !old && p.highlightedAt)return Response.json({error:"Insufficient permissions"},{status:403});
+        if(role==="creator" && !old && (p.highlightedAt || p.unlisted))return Response.json({error:"Insufficient permissions"},{status:403});
         if(!old && !/^[a-zA-Z0-9_-]+$/.test(p.id))return Response.json({error:"Invalid pack ID."},{status:400});
         if(old?.link!==p.link && (!/^https:\/\//i.test(p.link)||!URL.canParse(p.link)))
           return Response.json({error:"Provide a valid HTTPS download link."},{status:400});

@@ -17,26 +17,6 @@ const sources = [
       relatedKeywords: false,
     },
   },
-  {
-    name: "Instagram",
-    actor: "laptime~instagram-search-scraper",
-    event: "post",
-    count: 3,
-    cap: 0.00045,
-    input: {
-      keywords: ["sceneagb", "scp sceneagb", "sceneagbpriv"],
-      resultsLimit: 3,
-      maxItems: 3,
-      onlyNew: true,
-      monitorName: "sceneagb-reels",
-      resultType: "posts",
-      sortBy: "newest",
-      onlyPostsNewerThan: "7 days",
-      requireKeywordInCaption: false,
-      expandRelatedKeywords: true,
-      maxRelatedKeywords: 2,
-    },
-  },
 ]
 const perCheck = sources.reduce((sum, source) => sum + source.cap, 0)
 const decode = (value) =>
@@ -81,25 +61,15 @@ async function scheduled(request) {
 }
 
 function candidate(row, start, now, platform) {
-  const instagram = platform === "Instagram"
-  const date = Date.parse(instagram ? row.timestamp : row.postedAt)
+  const date = Date.parse(row.postedAt)
   const caption = String(row.caption || "")
-  const tagged = instagram && [row.mentions, row.taggedUsers].some(users =>
-    Array.isArray(users) && users.some(user =>
-      /^@?sceneagb(?:priv)?$/i.test(user?.username || user?.user?.username || user)))
-  const credited = instagram
-    ? tagged || /(?:^|[^a-z0-9_])sceneagb(?:priv)?(?![a-z0-9_])/i.test(caption.normalize("NFKC"))
-    : /(?:^|[^a-z0-9_])sceneagb(?![a-z0-9_])/i.test(caption)
-  const post = instagram
-    ? source(row.url) || (/^[\w-]{5,32}$/.test(row.shortCode || "") && source("https://www.instagram.com/reel/" + row.shortCode))
-    : source(row.videoUrl)
+  const post = source(row.videoUrl)
   if (
-    !post || post.id.startsWith("ig-") !== instagram ||
-    !(date > start && date <= now && date >= now - (instagram ? 7 : 1) * 86400000) ||
-    !credited
-  )
-    return null
-  const username = instagram ? String(row.ownerUsername || row.owner?.username || "").replace(/^@/, "") : post.page.split("@")[1].split("/")[0]
+    !post || post.id.startsWith("ig-") ||
+    !(date > start && date <= now && date >= now - 86400000) ||
+    !/(?:^|[^a-z0-9_])sceneagb(?![a-z0-9_])/i.test(caption)
+  ) return null
+  const username = post.page.split("@")[1].split("/")[0]
   if (!username || !/^[\w.]{1,40}$/.test(username)) return null
   const id = post.id
   return {
@@ -217,9 +187,11 @@ export async function check(env) {
     if (state.cycle !== startAt) {
       state.cycle = startAt
       state.runs = 0
+      state.reservedUsd = 0
     }
     // Reserve the entire per-run cap even if usage reporting is delayed or a run fails.
-    if (Math.max(used, state.runs * perCheck) + perCheck > Math.min(4, limit - 1))
+    state.reservedUsd ??= state.runs * 0.0022 // previous two-platform cap
+    if (Math.max(used, state.reservedUsd) + perCheck > Math.min(4, limit - 1))
       return finish("Paused for the monthly credit reserve")
   } catch (error) {
     const reason = /^HTTP \d{3}$/.test(error.message)
@@ -230,9 +202,10 @@ export async function check(env) {
     return finish("Paused - Apify limits " + reason, 503)
   }
   state.runs++
+  state.reservedUsd += perCheck
   await kv.put(
     "tracker:reservation",
-    JSON.stringify({ cycle: state.cycle, runs: state.runs, checked: now, start: state.start }),
+    JSON.stringify({ cycle: state.cycle, runs: state.runs, reservedUsd: state.reservedUsd, checked: now, start: state.start }),
   )
   async function search({ name, actor, event, cap, count, input }) {
     const pricing = (await api("acts/" + actor)).data.pricingInfos
@@ -264,7 +237,7 @@ export async function check(env) {
       seen.add(item.id)
       const key = "tracker:clip:" + item.id
       if (await kv.get(key)) continue
-      const coverUrl = name === "Instagram" ? row.displayUrl : row.cover || row.thumbnailUrl || row.videoMeta?.coverUrl
+      const coverUrl = row.cover || row.thumbnailUrl || row.videoMeta?.coverUrl
       const cover = await imageData(coverUrl).catch(() => null)
       if (cover)
         await kv
@@ -290,5 +263,5 @@ export async function check(env) {
         ". Check Apify pricing and run logs.",
       502,
     )
-  return finish("TikTok and Instagram checked")
+  return finish("TikTok checked")
 }

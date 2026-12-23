@@ -1,4 +1,4 @@
-name: Check SceneAGB TikTok and Instagram edits
+name: Check SceneAGB TikTok edits
 on:
   push:
     branches: [main]
@@ -25,7 +25,7 @@ jobs:
           echo "::add-mask::$jwt"
           result=$(curl -sS --max-time 210 -X POST -H "Authorization: Bearer $jwt" https://newsceneagb.pages.dev/api/showcase-check)
           case "$result" in
-            "TikTok and Instagram checked") echo "Both searches completed" ;;
+            "TikTok checked") echo "TikTok search completed" ;;
             "Already checked") echo "Recent run already completed" ;;
             "Paused for the monthly credit reserve") echo "Monthly reserve reached" ;;
             "Awaiting Apify configuration") echo "::error::Missing Apify configuration"; exit 1 ;;

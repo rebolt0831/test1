@@ -296,7 +296,7 @@ async function dismissClip(id) {
 }
 async function reviewPanel(panel) {
   panel.innerHTML =
-    '<div class="split"><h2>TikTok &amp; Instagram review</h2><button>Refresh</button></div><p class="muted" role="status">Checking tracker…</p><div class="community"></div>'
+    '<div class="split"><h2>TikTok review</h2><button>Refresh</button></div><p class="muted" role="status">Checking tracker…</p><div class="community"></div>'
   panel.querySelector("button").onclick = () => reviewPanel(panel)
   const status = panel.querySelector("p")
   try {
@@ -308,7 +308,7 @@ async function reviewPanel(panel) {
       data.checked ? new Date(data.checked).toLocaleString("en-GB") : "",
       Number.isFinite(data.used) ? "$" + data.used.toFixed(2) + " account usage" : "",
       data.total + " pending",
-      ...(data.searches || []).map(s => s.returned == null ? s.name + " failed" :
+      ...(data.searches || []).filter(s => s.name === "TikTok").map(s => s.returned == null ? s.name + " failed" :
         s.name + " last run: " + s.returned + " returned, " + s.matched + " matched, " + s.added + " new"),
       "Admins only",
     ]

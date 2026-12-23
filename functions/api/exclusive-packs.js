@@ -9,7 +9,7 @@
 //     session cookie (up to 7 days old).
 
 import { verifySession, getCookie, teamRole } from "../_lib/session.js";
-import { catalogue } from "../_lib/edge.js";
+import { catalogue, visibleCatalogue } from "../_lib/edge.js";
 
 export async function onRequestGet({ request, env }) {
   const token = getCookie(request, "session");
@@ -33,7 +33,7 @@ export async function onRequestGet({ request, env }) {
 
   try {
     const data = await catalogue(request, env.SCENEAGB_KV, true);
-    return Response.json({ packs: [], categories: [], ...data }, {
+    return Response.json(visibleCatalogue(data), {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch {

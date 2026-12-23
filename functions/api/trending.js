@@ -1,11 +1,13 @@
+import { catalogue, visibleCatalogue } from "../_lib/edge.js"
 // Cache only ranked public titles. Never return counts or exclusive pack data.
 export async function onRequestGet({ request, env, waitUntil }) {
   const empty = () => Response.json([])
   if (!env.CF_ACCOUNT_ID || !env.CF_ANALYTICS_TOKEN || !env.SCENEAGB_KV) return empty()
-  const key = new Request(new URL("/api/trending?ranking=2", request.url))
-  const hit = await caches.default.match(key)
-  if (hit) return hit
   try {
+    const { packs, version } = visibleCatalogue(await catalogue(request, env.SCENEAGB_KV))
+    const key = new Request(new URL("/api/trending?ranking=3&v=" + version, request.url))
+    const hit = await caches.default.match(key)
+    if (hit) return hit
     const res = await fetch(
       `https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/analytics_engine/sql`,
       {
@@ -15,7 +17,6 @@ export async function onRequestGet({ request, env, waitUntil }) {
       },
     )
     if (!res.ok) return empty()
-    const packs = (await env.SCENEAGB_KV.get("packs", "json")) || []
     const titles = new Set(
       packs.map((p) =>
         (

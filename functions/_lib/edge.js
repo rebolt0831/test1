@@ -53,3 +53,14 @@ export async function catalogue(request, kv, exclusive = false) {
   })
   return { ...result, version }
 }
+
+// Filter after reading the shared cache so staff can still restore hidden items.
+export function visibleCatalogue({ packs = [], categories = [], version }) {
+  const hidden = new Set(categories.filter(c => c.unlisted).map(c => c.name.trim()))
+  return {
+    version,
+    categories: categories.filter(c => !c.unlisted),
+    packs: packs.filter(p => !p.unlisted &&
+      ![p.category, ...(p.also || [])].some(name => hidden.has(name?.trim()))),
+  }
+}

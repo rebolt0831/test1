@@ -467,6 +467,9 @@ body[data-role="creator"] #delAllPacks{display:none!important}
 #journal button{margin:6px 10px 6px 0}
 .pack-list{gap:8px}
 .pack-card{display:block;padding:12px 16px;border-radius:12px}
+.visibility-option{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;white-space:nowrap;grid-column:1/-1}
+.visibility-option input{width:auto;accent-color:var(--accent)}
+.visibility-option:has(:checked){color:var(--accent)}
 .pack-summary{display:flex;align-items:center;gap:14px}
 .pack-summary .pack-thumb{width:54px;height:54px;border-radius:8px}
 .pack-name{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -846,6 +849,17 @@ function packCount(name){
 
 /* ---------- categories view ---------- */
 
+function visibilityControl(item,category=false){
+  const label=document.createElement("label")
+  label.className="visibility-option"
+  const box=document.createElement("input")
+  box.type="checkbox"
+  box.checked=!!item.unlisted
+  box.onchange=()=>{item.unlisted=box.checked}
+  label.append(box,category?"Hide category and all its packs":"Hide pack")
+  return label
+}
+
 function renderCats(){
   catList.innerHTML=""
   if(categories.length===0){
@@ -875,6 +889,7 @@ function renderCats(){
       </div>
     `
     if(teamLevel!=="owner")row.querySelectorAll("input").forEach(el=>el.readOnly=true)
+    if(["owner","admin"].includes(teamLevel))row.querySelector(".cat-fields").append(visibilityControl(c,true))
     catList.appendChild(row)
   })
 
@@ -896,13 +911,16 @@ function renderCats(){
     catList.appendChild(row)
   }
 
-  catList.querySelectorAll("input").forEach(el=>{
+  catList.querySelectorAll("input[data-cf]").forEach(el=>{
     el.addEventListener("input",()=>{
       const i=+el.dataset.ci, f=el.dataset.cf
       if(f==="name"){
         const oldName=categories[i].name
         categories[i].name=el.value
-        packs.forEach(p=>{if(p.category===oldName)p.category=el.value})
+        packs.forEach(p=>{
+          if(p.category===oldName)p.category=el.value
+          p.also=(p.also||[]).map(name=>name===oldName?el.value:name)
+        })
         // refresh the manage button label lazily on next render
       }else{
         categories[i][f]=el.value
@@ -1013,6 +1031,7 @@ function renderPacks(){
       </div>
     `
     const toggle=card.querySelector(".pack-toggle")
+    if(["owner","admin"].includes(teamLevel))toggle.before(visibilityControl(p))
     const fields=card.querySelector(".pack-fields")
     if(teamLevel==="creator" && orig[activeTab].packs.has(p.id)){
       fields.remove()
@@ -1032,7 +1051,7 @@ function renderPacks(){
     packList.appendChild(card)
   })
 
-  packList.querySelectorAll("input,select").forEach(el=>{
+  packList.querySelectorAll("input[data-f],select[data-f]").forEach(el=>{
     el.addEventListener("input",()=>{
       const i=+el.dataset.i, f=el.dataset.f
       if(f==="highlight"){
@@ -1384,7 +1403,10 @@ function mergeDatasets(theirs){
     const result=theirList.map(t=>{
       const mineItem=mine.find(m=>m.id===t.id)
       if(mineItem&&snapshot.has(t.id)&&JSON.stringify(mineItem)!==snapshot.get(t.id)){
-        return mineItem // we edited this item — our edit wins
+        // Editing another field must not undo a concurrent hide or restore.
+        const original=JSON.parse(snapshot.get(t.id))
+        if(!!original.unlisted===!!mineItem.unlisted)mineItem.unlisted=!!t.unlisted
+        return mineItem
       }
       return t
     })
@@ -1399,7 +1421,7 @@ function mergeDatasets(theirs){
   }
 
   const normP=p=>({...p,id:p.id||genId(),img:p.img||"",link:p.link||"",title:p.title||"",category:p.category||"",tags:p.tags||[],res:p.res||"",size:p.size||"",also:p.also||[],added:p.added||0})
-  const normC=c=>({id:c.id||genId(),name:c.name||"",img:c.img||"",added:c.added||0})
+  const normC=c=>({...c,id:c.id||genId(),name:c.name||"",img:c.img||"",added:c.added||0})
 
   const theirData={
     main:{packs:(theirs.packs||[]).map(normP),categories:(theirs.categories||[]).map(normC)},
@@ -1439,6 +1461,7 @@ document.getElementById("saveBtn").addEventListener("click",async()=>{
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({
           baseVersion:loadedVersion,
+          fullCatalogue:true,
           packs:data.main.packs,
           categories:data.main.categories,
           exclusivePacks:data.exclusive.packs,
@@ -1633,9 +1656,9 @@ async function init(){
     category:p.category||"",tags:p.tags||[],res:p.res||"",size:p.size||"",
     also:p.also||[],added:p.added||0
   })
-  const normCat=c=>typeof c==="string"?{id:genId(),name:c,img:"",added:0}:{id:c.id||genId(),name:c.name||"",img:c.img||"",added:c.added||0}
+  const normCat=c=>typeof c==="string"?{id:genId(),name:c,img:"",added:0}:{...c,id:c.id||genId(),name:c.name||"",img:c.img||"",added:c.added||0}
 
-  const res=await fetch("/api/packs")
+  const res=await fetch("/api/admin/catalogue")
   const mainData=await res.json()
   if(!res.ok || !Array.isArray(mainData.packs)){gate.style.display="block";gateTitle.textContent="Reload to load the catalogue";return}
   loadedVersion=mainData.version||0
@@ -1643,7 +1666,7 @@ async function init(){
   data.main.categories.push(...(mainData.categories||[]).map(normCat).filter(c=>c.name))
 
   try{
-    const res2=await fetch("/api/exclusive-packs")
+    const res2=await fetch("/api/admin/catalogue?exclusive")
     if(!res2.ok)throw Error()
     if(res2.ok){
       const exData=await res2.json()

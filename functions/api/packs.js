@@ -3,7 +3,7 @@
 // Falls back to the static packs.json (and empty categories) if KV is empty
 // or the KV binding hasn't been set up yet.
 
-import { catalogue } from "../_lib/edge.js"
+import { catalogue, visibleCatalogue } from "../_lib/edge.js"
 
 export async function onRequestGet({ request, env }) {
   let packs = null;
@@ -15,7 +15,7 @@ export async function onRequestGet({ request, env }) {
       ({ packs, categories = [], version } = await catalogue(request, env.SCENEAGB_KV));
     }
   } catch (e) {
-    // KV not bound — fall through to static file
+    return Response.json({ error: "Catalogue unavailable" }, { status: 503 });
   }
 
   if (!packs) {
@@ -27,7 +27,7 @@ export async function onRequestGet({ request, env }) {
     }
   }
 
-  return new Response(JSON.stringify({ packs, categories, version }), {
+  return new Response(JSON.stringify(visibleCatalogue({ packs, categories, version })), {
     headers: {
       "Content-Type": "application/json",
       "Cache-Control": "no-store",

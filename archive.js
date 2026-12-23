@@ -189,7 +189,7 @@ function buildCatalogue(data) {
       p.videos,
       p.format,
       p.year,
-      p.updated ? new Date(p.updated).toLocaleDateString("en-GB", { timeZone: "UTC" }) : "",
+      p.updated ? uploadDate.format(new Date(p.updated)) : "",
     ].map((v) => String(v || "").trim())
     const show = values.map(
       (v, i) => !!v && !(p.hidden || []).includes(statKeys[i]),
@@ -261,7 +261,7 @@ async function boot() {
     return
   }
   try {
-    const data = await get("/api/packs").catch(async () => ({ packs: await get("/packs.json") }))
+    const data = await get("/api/packs")
     buildCatalogue(data)
     await loadLibrary()
     ready = true
@@ -345,10 +345,12 @@ const uploadDate = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "Europe/London",
 })
-function uploaded(value) {
+function cardDate(p) {
+  const changed = p.updated && !p.hidden?.includes("updated")
+  const value = changed ? p.updated : p.added
   const date = new Date(Number(value))
   if (!value || !Number.isFinite(date.getTime())) return ""
-  return `<time datetime="${date.toISOString()}">Uploaded ${uploadDate.format(date)}</time>`
+  return `<time datetime="${date.toISOString()}">${changed ? "Last updated" : "Uploaded"} ${uploadDate.format(date)}</time>`
 }
 function grid(list, mode = "", row = false, collection = null) {
   return (
@@ -379,7 +381,7 @@ function grid(list, mode = "", row = false, collection = null) {
           '<span class="title">' +
           esc(p.title) +
           "</span>" +
-          uploaded(p.added) +
+          cardDate(p) +
           "</a>" +
           heart(id) +
           (collection
@@ -932,6 +934,9 @@ async function loadExclusiveCards() {
         img: esc(imgSrc(p.img)),
         added: p.added,
         highlightedAt: p.highlightedAt,
+        updated: p.updated,
+        hidden: p.hidden,
+        cats: [p.category, ...(p.also || [])],
         show: [!p.hidden?.includes("res")],
         values: [/^4\s*k$/i.test(p.res) ? "4K" : p.res],
       }))
@@ -958,7 +963,7 @@ function library() {
     .map((id) => {
       const name = id.slice(2)
       if (id.startsWith("x:"))
-        return exclusiveCards?.length
+        return exclusiveCards?.some(p => p.cats.includes(name))
           ? `<a href="/exclusive/#browse/Newest/name:${encodeURIComponent(name)}">${esc(name)} · Exclusive</a>`
           : ""
       const index = groups.indexOf(name)
