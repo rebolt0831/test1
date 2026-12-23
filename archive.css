@@ -22,8 +22,8 @@ body {
     monospace;
 }
 body.light {
-  --bg: #f6f3ef;
-  --panel: white;
+  --bg: #eae9e7;
+  --panel: #f5f4f2;
   --ink: #201f20;
   --soft: #615a56;
   --line: #0002;
