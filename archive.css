@@ -702,7 +702,6 @@ body.light .archiveSearch #query {
 }
 .archiveSearch button.clearSearch {
   width: 32px;
-  color: var(--gold);
   cursor: pointer;
 }
 .archiveSearch .clearSearch svg {
