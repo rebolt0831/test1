@@ -28,7 +28,7 @@ const $ = (id) => document.getElementById(id),
 let packs = [],
   categories = [],
   groups = [],
-  covers = [],
+  categoryCards = [],
   trending = [],
   updated = [],
   me = {},
@@ -140,7 +140,7 @@ function categoryData() {
       if (!map.has(c)) map.set(c, { name: c, count: 0, cover: p.img, latest: 0 })
       const entry = map.get(c)
       entry.count++
-      entry.latest = Math.max(entry.latest, p.added || 0)
+      entry.latest = Math.max(entry.latest, p.added || 0, p.highlightedAt || 0)
     })
   })
   const out = []
@@ -148,21 +148,15 @@ function categoryData() {
     if (map.has(c.name)) {
       const entry = map.get(c.name)
       if (c.img) entry.cover = c.img // category's own thumbnail wins
-      entry.added = Math.max(c.added || 0, entry.latest) // new pack inside = category counts as new
       out.push(entry)
       map.delete(c.name)
     }
   })
   ;[...map.keys()].sort().forEach((c) => {
-    const entry = map.get(c)
-    entry.added = entry.latest
-    out.push(entry)
+    out.push(map.get(c))
   })
-  // categories with fresh content float to the top, newest first;
-  // everything else keeps the admin's manual order
-  const fresh = out.filter((e) => isNew(e)).sort((a, b) => (b.added || 0) - (a.added || 0))
-  const rest = out.filter((e) => !isNew(e))
-  return [...fresh, ...rest]
+  // Keep the category indexes used by Browse links in saved order.
+  return out
 }
 
 function buildCatalogue(data) {
@@ -173,7 +167,7 @@ function buildCatalogue(data) {
   packs = data.packs || []
   const cats = categoryData()
   groups = cats.map((c) => c.name)
-  covers = cats.map((c) => esc(imgSrc(c.cover)))
+  categoryCards = cats.map((c, index) => ({ ...c, index, cover: esc(imgSrc(c.cover)) }))
   packs = packs.map((p, index) => {
     const title = packTitle(p),
       cat = packCategory(p)
@@ -555,6 +549,22 @@ function searchArchive(options) {
     $("results").scrollIntoView({ block: "start" })
   }
 }
+let categoryTimer
+function renderCategories() {
+  clearTimeout(categoryTimer)
+  const grid = app.querySelector(".grid.categories")
+  if (!grid) return
+  const now = Date.now()
+  const week = 7 * 86400000
+  const fresh = categoryCards.filter(c => c.latest + week > now).sort((a, b) => b.latest - a.latest)
+  const rest = categoryCards.filter(c => c.latest + week <= now)
+  grid.innerHTML = [...fresh, ...rest].map(({ index, cover, name, count }, position) =>
+    `<a href="#browse/Newest/${index}"><div class="art"><img alt="" loading="lazy" src="${cover}"></div>` +
+    (position < fresh.length ? '<span class="badge">RECENTLY UPDATED</span>' : "") +
+    `<span class="title">${esc(name)}</span><small>${count} pack${count === 1 ? "" : "s"}</small></a>`
+  ).join("")
+  if (fresh.length) categoryTimer = setTimeout(renderCategories, fresh.at(-1).latest + week - now)
+}
 function home() {
   app.innerHTML =
     hero(copy.homeTitle, copy.eyebrow, "homeTitle", searchBar("", exclusive)) +
@@ -568,32 +578,11 @@ function home() {
       ? ""
       : '<section><div class="split"><h2>' +
         esc(copy.categoriesTitle) +
-        '</h2><a class="plain" href="#browse">All packs →</a></div><div class="grid categories">' +
-        groups
-          .map((g, i) => {
-            let a = packs.filter((p) => p.cats.includes(g))
-            return (
-              '<a href="#browse/Newest/' +
-              i +
-              '"><div class="art"><img alt="" loading="lazy" src="' +
-              covers[i] +
-              '"></div>' +
-              (a.some(p => isNew(p) || recentlyUpdated(p))
-                ? '<span class="badge">RECENTLY UPDATED</span>' : "") +
-              '<span class="title">' +
-              esc(g) +
-              "</span><small>" +
-              a.length +
-              " pack" +
-              (a.length === 1 ? "" : "s") +
-              "</small></a>"
-            )
-          })
-          .join("") +
-        "</div></section>") +
+        '</h2><a class="plain" href="#browse">All packs →</a></div><div class="grid categories"></div></section>') +
     (!exclusive && copy.showUpdated === "Hide"
       ? ""
       : section(esc(copy.updatedTitle), updated, "Updated"))
+  renderCategories()
   setupRows()
   if (exclusive) {
     app.querySelector("h1").textContent = copy.exclusiveTitle
@@ -1065,6 +1054,7 @@ function library() {
 }
 let lastView = ""
 function refresh() {
+  clearTimeout(categoryTimer)
   rowObserver.disconnect()
   if (!ready) return
   toggleMenu(false)
