@@ -1861,7 +1861,7 @@ header .brand {
   z-index: -1;
   pointer-events: none;
 }
-.nameplate img, .nameplate video {
+.nameplate img, .nameplate video, .nameplate canvas {
   position: absolute;
   inset: 0;
   height: 100%;
@@ -1871,7 +1871,7 @@ header .brand {
   object-position: right center;
 }
 .nameplate [hidden] { display: none; }
-.nameplate img:not([hidden]) + video { opacity: 0; }
+.nameplate img:not([hidden]) + video, .nameplate video:has(+ canvas) { opacity: 0; }
 .nameplate::after {
   content: "";
   position: absolute;
