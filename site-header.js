@@ -129,7 +129,9 @@
   if (page !== "archive") document.querySelector('nav a[href="/' + page + '/"]')?.classList.add("on")
   $("navigation").addEventListener("click", () => toggleMenu(false))
 
+  const animatedPlates = matchMedia("(min-width: 761px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)")
   function renderAppearance(profile, me) {
+    animatedPlates.onchange = () => renderAppearance(profile, me)
     const summary = profile.querySelector("summary")
     const frame = document.createElement("span")
     frame.className = "avatar-frame"
@@ -157,6 +159,7 @@
       decoration.onload = () => avatar.after(decoration)
       decoration.src = `https://cdn.discordapp.com/avatar-decoration-presets/${me.avatarDecoration}.png?size=128`
     }
+    summary.querySelector(".nameplate video")?.pause()
     summary.querySelector(".nameplate")?.remove()
     const plate = me.nameplate
     if (!/^nameplates\/(?:[\w-]+\/)+$/.test(plate?.asset)) return
@@ -176,7 +179,7 @@
       if (!frame.isConnected) return
       backdrop.append(still)
       summary.prepend(backdrop)
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return
+      if (!animatedPlates.matches) return
       const video = document.createElement("video")
       video.muted = video.loop = video.playsInline = true
       video.onplaying = () => { still.hidden = true }
