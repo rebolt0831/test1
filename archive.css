@@ -347,6 +347,9 @@ img {
 .detail h1 {
   margin: 12px 0 20px;
 }
+.packHeading a.label:is(:hover, :focus-visible) {
+  color: var(--ink);
+}
 .field {
   display: flex;
   align-items: center;
@@ -2141,9 +2144,7 @@ main .hero > * {
   }
 }
 
-button.heart,
-button.heart:hover,
-button.heart:active {
+button.heart {
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   scale: 1;
@@ -2152,6 +2153,12 @@ button.heart:active {
 }
 button.heart.saved {
   color: #ff7197;
+}
+@media (hover: hover) and (pointer: fine) {
+  button.heart:hover {
+    color: var(--gold);
+    border-color: var(--gold);
+  }
 }
 button.heart:focus:not(:focus-visible) {
   outline: none;

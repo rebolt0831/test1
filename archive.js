@@ -792,9 +792,11 @@ function detail(p) {
     heart(scopedId(p.id)) +
     "</div>" +
     (p.video ? '<video controls muted playsinline src="' + esc(p.video) + '"></video>' : "") +
-    '</div><div><div class="packHeading"><span class="label">' +
+    '</div><div><div class="packHeading"><a class="label" href="#browse/Newest/' +
+    groups.indexOf(activeCat) +
+    '">' +
     esc(activeCat) +
-    "</span><h1>" +
+    "</a><h1>" +
     esc(p.title) +
     "</h1></div>" +
     '<div class="tagList">' +
