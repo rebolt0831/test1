@@ -32,14 +32,16 @@ export async function onRequestGet({ request, env }) {
         user = await res.json();
       }
       if (user.id !== id) return null;
-      return { ...avatarFields(user), displayName: member?.nick || user.global_name || user.username };
+      return { ...avatarFields(user, member, guild), displayName: member?.nick || user.global_name || user.username };
     }).catch(() => null);
-    return Response.json(appearance ? { id, ...appearance } : {}, { status: appearance ? 200 : 503, headers });
+    return Response.json(appearance ? { id, loginAt: payload.loginAt || 0, ...appearance } : {}, { status: appearance ? 200 : 503, headers });
   }
 
   const body = payload
     ? {
         loggedIn: true,
+        loginAt: payload.loginAt || 0,
+        serverAvatar: payload.serverAvatar || null,
         id: payload.id,
         username: payload.username,
         displayName: payload.displayName || payload.username,

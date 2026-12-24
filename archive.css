@@ -156,13 +156,8 @@ footer {
   border: none;
   padding: 8px 0;
 }
-.split > .plain,
-#returnLink > .plain {
+.plain:is(:hover, :focus-visible) {
   color: var(--ink);
-}
-.split > .plain:is(:hover, :focus-visible),
-#returnLink > .plain:is(:hover, :focus-visible) {
-  color: var(--gold);
 }
 .hero {
   background:
@@ -299,7 +294,7 @@ img {
   width: 38px;
   padding: 0;
   background: transparent;
-  color: var(--ink);
+  color: var(--gold);
   border-color: currentColor;
 }
 .arrows button:first-child svg {
@@ -311,7 +306,7 @@ img {
 }
 .arrows button:enabled:is(:hover, :focus-visible) {
   background: var(--panel);
-  color: var(--gold);
+  color: var(--ink);
 }
 @media (max-width: 720px) {
   .rail h2 {
@@ -1647,6 +1642,9 @@ header .row {
 .categories a:focus-visible {
   outline-offset: -4px;
 }
+.categories .badge {
+  max-width: calc(100% - 18px);
+}
 .categories .art::after {
   content: "";
   position: absolute;
@@ -2156,8 +2154,10 @@ button.heart.saved {
 }
 @media (hover: hover) and (pointer: fine) {
   button.heart:hover {
-    color: var(--gold);
     border-color: var(--gold);
+  }
+  button.heart:not(.saved):hover {
+    color: var(--gold);
   }
 }
 button.heart:focus:not(:focus-visible) {

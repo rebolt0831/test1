@@ -577,7 +577,10 @@ function home() {
               i +
               '"><div class="art"><img alt="" loading="lazy" src="' +
               covers[i] +
-              '"></div><span class="title">' +
+              '"></div>' +
+              (a.some(p => isNew(p) || recentlyUpdated(p))
+                ? '<span class="badge">RECENTLY UPDATED</span>' : "") +
+              '<span class="title">' +
               esc(g) +
               "</span><small>" +
               a.length +

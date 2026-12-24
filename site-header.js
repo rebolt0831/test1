@@ -139,11 +139,16 @@
     const name = me.displayName || me.username
     profile.querySelector(".username").textContent = name
     avatar.textContent = Array.from(name)[0].toUpperCase()
-    if (me.avatar) {
+    if (me.serverAvatar || me.avatar) {
       const image = new Image()
       image.alt = ""
       image.onload = () => avatar.replaceChildren(image)
-      image.src = me.avatar.replace(/(\/a_[a-f0-9]+)\.png/i, "$1.gif")
+      const mainAvatar = me.avatar?.replace(/(\/a_[a-f0-9]+)\.png/i, "$1.gif")
+      if (me.serverAvatar && mainAvatar) image.onerror = () => {
+        image.onerror = null
+        image.src = mainAvatar
+      }
+      image.src = me.serverAvatar || mainAvatar
     }
     if (me.avatarDecoration && /^[\w-]+$/.test(me.avatarDecoration)) {
       const decoration = new Image()
@@ -194,15 +199,17 @@
     function readShared() {
       try {
         const data = JSON.parse(localStorage.getItem(key))
+        const login = cached?.loginAt || me.loginAt || 0
         if (data?.id === me.id && Number.isFinite(data.checked) && data.checked <= Date.now() &&
-            data.checked > (cached?.checked || 0)) apply(data)
+            ((data.loginAt || 0) > login || ((data.loginAt || 0) === login &&
+              data.checked > (cached?.checked || 0)))) apply(data)
       } catch { /* Use the in-memory timer when browser storage is disabled. */ }
     }
     function apply(data) {
       const previous = cached
-      const { displayName, avatar, avatarDecoration, nameplate, checked } = data
-      cached = { id: me.id, displayName, avatar, avatarDecoration, nameplate, checked }
-      if (!previous || displayName !== previous.displayName || avatar !== previous.avatar ||
+      const { displayName, serverAvatar, avatar, avatarDecoration, nameplate, checked, loginAt } = data
+      cached = { id: me.id, displayName, serverAvatar, avatar, avatarDecoration, nameplate, checked, loginAt }
+      if (!previous || displayName !== previous.displayName || serverAvatar !== previous.serverAvatar || avatar !== previous.avatar ||
           avatarDecoration !== previous.avatarDecoration ||
           JSON.stringify(nameplate) !== JSON.stringify(previous.nameplate))
         renderAppearance(profile, { ...me, ...cached })
@@ -223,6 +230,8 @@
           }
         }
       } catch { /* Keep the last appearance and share the retry delay too. */ }
+      readShared()
+      if ((cached?.loginAt || 0) > (data.loginAt || 0)) return
       apply({ ...data, checked: Date.now() })
       try { localStorage.setItem(key, JSON.stringify(cached)) } catch {}
     }
@@ -241,6 +250,11 @@
         timer = setTimeout(refreshAppearance, Math.max(1, remaining()))
     }
     readShared()
+    // The callback already fetched fresh Discord data. Start the shared timer there.
+    if (!cached && me.loginAt) {
+      apply({ ...me, checked: Math.min(Date.now(), me.loginAt) })
+      try { localStorage.setItem(key, JSON.stringify(cached)) } catch {}
+    }
     if (!cached) renderAppearance(profile, me)
     window.addEventListener("storage", event => {
       if (event.key === key) refreshAppearance()

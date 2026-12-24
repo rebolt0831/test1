@@ -45,6 +45,7 @@ export async function onRequestGet({ request, env }) {
   let hasExclusive = false;
   let isAdmin = false, role = null;
   let inServer = false;
+  let member;
   let displayName = user.global_name || user.username;
   const memberRes = await fetch(
     `https://discord.com/api/users/@me/guilds/${env.DISCORD_GUILD_ID}/member`,
@@ -53,7 +54,7 @@ export async function onRequestGet({ request, env }) {
 
   if (memberRes.ok) {
     inServer = true;
-    const member = await memberRes.json();
+    member = await memberRes.json();
     displayName = member.nick || displayName;
     const roles = member.roles || [];
     const parse = (v) => (v || "").split(",").map((r) => r.trim()).filter(Boolean);
@@ -75,7 +76,8 @@ export async function onRequestGet({ request, env }) {
     id: user.id,
     username: user.username,
     displayName,
-    ...avatarFields(user),
+    loginAt: issuedAt,
+    ...avatarFields(user, member, env.DISCORD_GUILD_ID),
     inServer,
     hasAccess,
     hasExclusive,

@@ -7,7 +7,7 @@ const sync = source.slice(source.indexOf("function syncAppearance"), source.inde
 const shared = new Map()
 let now = Date.now(), requests = 0, queue = Promise.resolve()
 const interval = 30 * 60 * 1000
-function tab(id = "1") {
+function tab(id = "1", appearance = {}) {
   const page = { hidden: false, addEventListener(type, fn) { this[type] = fn } }
   const context = {
     document: page, window: page, Date: { now: () => now }, AbortSignal,
@@ -21,7 +21,7 @@ function tab(id = "1") {
     },
     renderAppearance(target, data) { target.name = data.displayName },
   }
-  runInNewContext(sync + ";syncAppearance", context)(page, { id, role:"owner" })
+  runInNewContext(sync + ";syncAppearance", context)(page, { id, role:"owner", ...appearance })
   return page
 }
 const a = tab(), b = tab()
@@ -46,5 +46,11 @@ assert.equal(c.delay, interval)
 assert.equal(requests, 2)
 tab("2")
 await queue
+assert.equal(requests, 3)
+const fresh = tab("1", {loginAt: now, displayName: "Signed in again"})
+assert.equal(fresh.name, "Signed in again")
+assert.equal(fresh.delay, interval)
+await a.storage({key:"discord-appearance-1"})
+assert.equal(a.name, fresh.name)
 assert.equal(requests, 3)
 console.log("Shared timer, simultaneous refresh, hidden tab and account isolation passed")
