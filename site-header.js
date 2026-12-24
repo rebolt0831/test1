@@ -129,7 +129,7 @@
   if (page !== "archive") document.querySelector('nav a[href="/' + page + '/"]')?.classList.add("on")
   $("navigation").addEventListener("click", () => toggleMenu(false))
 
-  const animatedPlates = matchMedia("(min-width: 761px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)")
+  const animatedPlates = matchMedia("(prefers-reduced-motion: no-preference)")
   function renderAppearance(profile, me) {
     animatedPlates.onchange = () => renderAppearance(profile, me)
     const summary = profile.querySelector("summary")
@@ -181,8 +181,9 @@
       summary.prepend(backdrop)
       if (!animatedPlates.matches) return
       const video = document.createElement("video")
-      video.muted = video.loop = video.playsInline = true
+      video.defaultMuted = video.muted = video.loop = video.playsInline = video.autoplay = true
       video.onplaying = () => { still.hidden = true }
+      video.onpause = () => { still.hidden = false }
       const fallback = () => {
         still.hidden = false
         video.remove()

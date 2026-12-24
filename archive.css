@@ -1871,6 +1871,7 @@ header .brand {
   object-position: right center;
 }
 .nameplate [hidden] { display: none; }
+.nameplate img:not([hidden]) + video { opacity: 0; }
 .nameplate::after {
   content: "";
   position: absolute;
@@ -1878,6 +1879,11 @@ header .brand {
   background: linear-gradient(90deg, #0002, #0007 38%, #0004 80%, #0002);
 }
 @media (max-width: 760px), (hover: none), (pointer: coarse) {
+  /* Keep the palette visible behind the name even with opaque video decoding. */
+  .nameplate video {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%);
+    mask-image: linear-gradient(90deg, transparent, #000 70%);
+  }
   .nameplate::after {
     content: none;
   }
