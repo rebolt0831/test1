@@ -129,39 +129,7 @@
   if (page !== "archive") document.querySelector('nav a[href="/' + page + '/"]')?.classList.add("on")
   $("navigation").addEventListener("click", () => toggleMenu(false))
 
-  const animatedPlates = matchMedia("(prefers-reduced-motion: no-preference)")
-  // Some mobile decoders paint transparent WebM pixels as solid colours.
-  // Keep the PNG's alpha channel and composite only the moving artwork into it.
-  function compositePlate(video, still) {
-    const canvas = document.createElement("canvas")
-    canvas.width = still.naturalWidth
-    canvas.height = still.naturalHeight
-    const ctx = canvas.getContext("2d")
-    if (!ctx) return
-    canvas.hidden = true
-    video.after(canvas)
-    let pending = false
-    function paint() {
-      pending = false
-      if (!video.isConnected || video.paused || video.error) return
-      if (video.readyState >= 2) {
-        ctx.globalCompositeOperation = "copy"
-        ctx.drawImage(still, 0, 0)
-        ctx.globalCompositeOperation = "source-atop"
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-        canvas.hidden = false
-        still.hidden = true
-      }
-      pending = true
-      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(paint)
-      else requestAnimationFrame(paint)
-    }
-    video.onplaying = () => { if (!pending) paint() }
-    video.onpause = () => {
-      canvas.hidden = true
-      still.hidden = false
-    }
-  }
+  const animatedPlates = matchMedia("(min-width: 761px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)")
   function renderAppearance(profile, me) {
     animatedPlates.onchange = () => renderAppearance(profile, me)
     const summary = profile.querySelector("summary")
@@ -218,15 +186,11 @@
       video.onpause = () => { still.hidden = false }
       const fallback = () => {
         still.hidden = false
-        backdrop.querySelector("canvas")?.remove()
         video.remove()
       }
       video.onerror = fallback
       video.src = base + "asset.webm"
       backdrop.append(video)
-      if (matchMedia("(max-width: 760px), (hover: none), (pointer: coarse)").matches) {
-        compositePlate(video, still)
-      }
       video.play().catch(fallback)
     }
     still.src = base + "static.png"
