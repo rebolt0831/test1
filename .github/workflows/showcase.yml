@@ -18,7 +18,15 @@ jobs:
       - name: Wait for production to deploy the tracker
         if: github.event_name == 'push'
         run: sleep 55
+      - name: Dismiss 118 legacy reviews
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          jwt=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sceneagb-showcase" | jq -er .value)
+          echo "::add-mask::$jwt"
+          curl -fsS -X POST -H "Authorization: Bearer $jwt" 'https://newsceneagb.pages.dev/api/showcase-check?dismissLegacy=118'
       - name: Trigger the private site tracker
+        if: github.event_name != 'push'
         shell: bash
         run: |
           jwt=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sceneagb-showcase" | jq -er .value)
