@@ -1153,10 +1153,9 @@ app.addEventListener("click", (e) => {
   const rows = {}
   for (const rail of app.querySelectorAll(".rail")) {
     const strip = rail.querySelector(".grid")
-    rows[rail.dataset.mode] = Math.round(
-      strip.scrollLeft /
-        (strip.firstElementChild.offsetWidth + parseFloat(getComputedStyle(strip).columnGap)),
-    )
+    // Preserve partial-card offsets when returning from a pack on touch screens.
+    const stride = strip.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(strip).columnGap)
+    rows[rail.dataset.mode] = Math.max(0, Math.min(strip.scrollLeft, strip.scrollWidth - strip.clientWidth)) / stride
   }
   history.replaceState({ ...history.state, offset: scrollY, rows }, "")
   history.pushState({ source }, "", link.hash)
