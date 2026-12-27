@@ -9,9 +9,18 @@ def call(query="", data=b""):
         headers={"Authorization": "Bearer " + os.environ["ACTIONS_ID_TOKEN_REQUEST_TOKEN"]})
     with urllib.request.urlopen(auth, timeout=15) as response:
         token = json.load(response)["value"]
-    request = urllib.request.Request(endpoint + query, data=data, headers={"Authorization": "Bearer " + token})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return response.read()
+    # Keep credentials out of command lines and error output.
+    request = urllib.request.Request(endpoint + query, data=data, headers={"Authorization": "Bearer " + token,
+        "User-Agent":"SceneAGB-Nameplates/1.0", "Content-Type":"application/octet-stream"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return response.read()
+    except urllib.error.HTTPError as err:
+        import base64
+        claims = json.loads(base64.urlsafe_b64decode(token.split(".")[1]+"=="))
+        print("Workflow", claims.get("workflow_ref"), "audience matches", claims.get("aud")=="sceneagb-plates")
+        print("Response status", err.code, "body size", len(err.read()))
+        raise
 
 def convert(src, dest):
     codec = subprocess.check_output(["ffprobe", "-v","error","-select_streams","v:0","-show_entries",
@@ -39,7 +48,8 @@ def main():
             raise ValueError("Invalid asset")
         with tempfile.TemporaryDirectory() as directory:
             src = Path(directory)/"source.webm"
-            with urllib.request.urlopen("https://cdn.discordapp.com/assets/collectibles/"+asset+"asset.webm", timeout=30) as response:
+            source = urllib.request.Request("https://cdn.discordapp.com/assets/collectibles/"+asset+"asset.webm",headers={"User-Agent":"SceneAGB-Nameplates/1.0"})
+            with urllib.request.urlopen(source, timeout=30) as response:
                 data = response.read(16000001)
                 if len(data)>16000000:
                     raise ValueError("Source too large")
