@@ -261,10 +261,14 @@ img {
   grid-auto-flow: column;
   grid-auto-columns: calc((100% + var(--gap)) / var(--cols) - var(--gap));
   overflow-x: auto;
-  /* Let the browser choose the landing card during native deceleration. */
-  scroll-snap-type: x proximity;
   scrollbar-width: none;
   overscroll-behavior-inline: contain;
+}
+.rail .grid[data-swipe] {
+  touch-action: pan-y pinch-zoom;
+  scroll-snap-type: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 @media (hover: hover) and (pointer: fine) and (min-width: 761px) {

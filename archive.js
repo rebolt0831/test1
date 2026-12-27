@@ -441,6 +441,76 @@ function setupRows() {
     }
     prev.onclick = () => move(-1)
     next.onclick = () => move(1)
+    if (window.PointerEvent && matchMedia("(any-pointer: coarse), (max-width: 760px)").matches) {
+      strip.dataset.swipe = ""
+      let drag = null, blockClick = false
+      strip.addEventListener("pointerdown", e => {
+        blockClick = false
+        if (e.pointerType !== "touch" || !e.isPrimary) {
+          drag = null
+          return
+        }
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: strip.scrollLeft,
+          samples: [{ x: e.clientX, time: e.timeStamp }], active: false }
+      })
+      strip.addEventListener("pointermove", e => {
+        if (!drag || drag.id !== e.pointerId) return
+        const dx = drag.x - e.clientX
+        if (!drag.active) {
+          const dy = drag.y - e.clientY
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return
+          if (Math.abs(dy) > Math.abs(dx)) {
+            drag = null
+            return
+          }
+          drag.active = blockClick = true
+          strip.setPointerCapture(e.pointerId)
+        }
+        strip.scrollLeft = drag.left + dx
+        const samples = drag.samples
+        samples.push({ x: e.clientX, time: e.timeStamp })
+        while (samples.length > 2 && samples[0].time < e.timeStamp - 90) samples.shift()
+      })
+      strip.addEventListener("click", e => {
+        if (blockClick && e.detail) {
+          e.preventDefault()
+          e.stopImmediatePropagation()
+        }
+      }, true)
+      const release = e => {
+        if (!drag || e.pointerId !== drag.id) return
+        const { active, samples } = drag
+        drag = null
+        if (!active) return
+        const first = samples[0], last = samples[samples.length - 1]
+        const speed = e.type === "pointercancel" || e.timeStamp - last.time > 80 ? 0 :
+          (first.x - last.x) / Math.max(16, e.timeStamp - first.time)
+        const start = strip.scrollLeft, step = stride()
+        const max = strip.scrollWidth - strip.clientWidth
+        const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
+        // Project the flick once, then glide directly to its nearest card.
+        const projected = start + (reduced ? 0 : speed * 290)
+        target = Math.max(0, Math.min(max, Math.round(projected / step) * step))
+        const distance = target - start
+        if (reduced || Math.abs(distance) < 1) {
+          strip.scrollLeft = target
+          return
+        }
+        const duration = Math.min(1050, 220 + Math.abs(distance) / step * 185)
+        const slope = Math.max(0, Math.min(3, speed * duration / distance))
+        const began = performance.now()
+        const glide = now => {
+          if (!strip.isConnected) return stop()
+          const t = Math.min(1, Math.max(0, (now - began) / duration))
+          strip.scrollLeft = start + distance * (t*t*(3-2*t) + slope*t*(1-t)**2)
+          if (t < 1) frame = requestAnimationFrame(glide)
+          else stop()
+        }
+        frame = requestAnimationFrame(glide)
+      }
+      strip.addEventListener("pointerup", release)
+      strip.addEventListener("pointercancel", release)
+    }
     strip.onscroll = update
     strip.scrollLeft = (history.state?.rows?.[rail.dataset.mode] || 0) * stride()
     update()
