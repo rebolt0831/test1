@@ -403,9 +403,8 @@ function setupRows() {
     }
     const stride = () =>
       strip.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(strip).columnGap)
-    let frame = null, target = 0, settleTimer, touching = false
+    let frame = null, target = 0
     const stop = () => {
-      clearTimeout(settleTimer)
       if (frame === null) return
       cancelAnimationFrame(frame)
       frame = null
@@ -414,13 +413,11 @@ function setupRows() {
     for (const event of ["pointerdown", "wheel", "keydown"])
       strip.addEventListener(event, stop, { passive: true })
     const move = (dir) => {
-      clearTimeout(settleTimer)
       const step = stride()
       const count = Math.max(1, Math.round(strip.clientWidth / step))
       const start = strip.scrollLeft
       const index = Math.round((frame === null ? start : target) / step)
       const end = Math.max(0, Math.min(strip.scrollWidth - strip.clientWidth, (index + dir * count) * step))
-      if (!dir && Math.abs(end - start) < 1) return
       if (frame !== null && end === target) return
       if (frame !== null) cancelAnimationFrame(frame)
       target = end
@@ -431,9 +428,7 @@ function setupRows() {
       }
       // Let the eased slide cross card boundaries without snapping mid-frame.
       strip.style.scrollSnapType = "none"
-      const duration = dir
-        ? 460 + 280 * Math.min(1, Math.abs(end - start) / strip.clientWidth)
-        : 210 + 140 * Math.min(1, Math.abs(end - start) / step * 2)
+      const duration = 460 + 280 * Math.min(1, Math.abs(end - start) / strip.clientWidth)
       const began = performance.now()
       const slide = now => {
         if (!strip.isConnected) return stop()
@@ -446,26 +441,6 @@ function setupRows() {
     }
     prev.onclick = () => move(-1)
     next.onclick = () => move(1)
-    // Leave momentum to the browser. Only align the remaining fraction of a card.
-    const settle = () => {
-      if (!touching && frame === null && strip.isConnected && getComputedStyle(strip).scrollSnapType === "none")
-        move(0)
-    }
-    const scheduleSettle = () => {
-      clearTimeout(settleTimer)
-      if (!touching && frame === null) settleTimer = setTimeout(settle, 120)
-    }
-    strip.addEventListener("touchstart", () => {
-      touching = true
-      stop()
-    }, { passive: true })
-    for (const event of ["touchend", "touchcancel"])
-      strip.addEventListener(event, e => {
-        touching = e.touches.length > 0
-        scheduleSettle()
-      }, { passive: true })
-    strip.addEventListener("scrollend", settle)
-    strip.addEventListener("scroll", scheduleSettle, { passive: true })
     strip.onscroll = update
     strip.scrollLeft = (history.state?.rows?.[rail.dataset.mode] || 0) * stride()
     update()
