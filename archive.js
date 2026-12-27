@@ -495,20 +495,23 @@ function setupRows() {
         const max = strip.scrollWidth - strip.clientWidth
         const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
         // Project the flick once, then glide directly to its nearest card.
-        const projected = start + (reduced ? 0 : speed * 290)
+        const flick = Math.max(0, Math.min(1, (Math.abs(speed) - 0.45) / 1.35))
+        const projected = start + (reduced ? 0 : speed * (290 + 140 * flick))
         target = Math.max(0, Math.min(max, Math.round(projected / step) * step))
         const distance = target - start
         if (reduced || Math.abs(distance) < 1) {
           strip.scrollLeft = target
           return
         }
-        const duration = Math.min(1050, 220 + Math.abs(distance) / step * 185)
+        const duration = Math.min(1280, 245 + Math.abs(distance) / step * 185 + 100 * flick)
         const slope = Math.max(0, Math.min(3, speed * duration / distance))
         const began = performance.now()
         const glide = now => {
           if (!strip.isConnected) return stop()
           const t = Math.min(1, Math.max(0, (now - began) / duration))
-          strip.scrollLeft = start + distance * (t*t*(3-2*t) + slope*t*(1-t)**2)
+          // Carry the release speed into a smooth landing with zero final acceleration.
+          const progress = 1 - (1 - t) ** 3 * (1 + (3 - slope) * t)
+          strip.scrollLeft = start + distance * progress
           if (t < 1) frame = requestAnimationFrame(glide)
           else stop()
         }

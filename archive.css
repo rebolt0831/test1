@@ -1826,6 +1826,9 @@ header .brand {
   display: block;
 }
 @media (max-width: 760px) {
+  header {
+    width: 92%;
+  }
   #menu {
     appearance: none;
     display: flex;
