@@ -130,6 +130,37 @@
   $("navigation").addEventListener("click", () => toggleMenu(false))
 
   const animatedPlates = matchMedia("(prefers-reduced-motion: no-preference)")
+  let alphaSupport
+  function supportsPlateTransparency() {
+    if (!matchMedia("(pointer: coarse), (hover: none), (max-width: 760px)").matches) return true
+    // A 16px VP9 sample with a transparent left half and an opaque right half.
+    // Checking both sides avoids treating a blank canvas as successful decoding.
+    return alphaSupport ??= new Promise(resolve => {
+      const sample = document.createElement("video")
+      sample.muted = sample.playsInline = true
+      sample.preload = "auto"
+      const timer = setTimeout(() => finish(false), 2500)
+      function finish(ok) {
+        clearTimeout(timer)
+        sample.onloadeddata = sample.onerror = null
+        sample.removeAttribute("src")
+        sample.load()
+        resolve(ok)
+      }
+      sample.onerror = () => finish(false)
+      sample.onloadeddata = () => {
+        try {
+          const canvas = document.createElement("canvas")
+          canvas.width = canvas.height = 16
+          const ctx = canvas.getContext("2d")
+          ctx.drawImage(sample, 0, 0)
+          const pixels = ctx.getImageData(0, 8, 16, 1).data
+          finish(pixels[2 * 4 + 3] < 10 && pixels[13 * 4 + 3] > 245)
+        } catch { finish(false) }
+      }
+      sample.src = "data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAJVEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEnTbuMU6uEHFO7a1OsggI/7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjIuMy4xMDBXQYxMYXZmNjIuMy4xMDBEiYhAaQAAAAAAABZUrmvMrgEAAAAAAABD14EBc8WIXGoWCi7LRtKcgQAitZyDdW5kiIEAhoVWX1ZQOYOBASPjg4QF9eEA4JSwgRC6gRCagQJTwIEBVbCEVbmBARJUw2dAf3Nzn2PAgGfImUWjh0VOQ09ERVJEh4xMYXZmNjIuMy4xMDBzc9pjwItjxYhcahYKLstG0mfIpUWjh0VOQ09ERVJEh5hMYXZjNjIuMTEuMTAwIGxpYnZweC12cDlnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAwLjIwMDAwMDAwMAAfQ7Z1QI3ngQCg1aGmgQAAAIJJg0IAAPAA9gA4JBwYSgAAICAAUWB///8h9v///xlca2B1oaqmqO6BAaWjgkmDQgAA8AD2ADgkHBhKAAAgIABXR///9PKBCB//+nQAAACgsaGTgQBkAIYAQJKcAFAAAAMgAABCQHWhlqaU7oEBpY+GAECSnABQAAADIAAAQkD7gZwcU7trkbuPs4EAt4r3gQHxggGs8IED"
+    })
+  }
   function renderAppearance(profile, me) {
     animatedPlates.onchange = () => renderAppearance(profile, me)
     const summary = profile.querySelector("summary")
@@ -170,11 +201,11 @@
     backdrop.dataset.palette = String(plate.palette || "").toLowerCase()
     const still = new Image()
     still.alt = ""
-    still.onload = () => {
+    still.onload = async () => {
       if (!frame.isConnected) return
       backdrop.append(still)
       summary.prepend(backdrop)
-      if (!animatedPlates.matches) return
+      if (!animatedPlates.matches || !(await supportsPlateTransparency()) || !backdrop.isConnected) return
       const video = document.createElement("video")
       video.defaultMuted = video.muted = video.loop = video.playsInline = video.autoplay = true
       video.onplaying = () => { still.hidden = true }
