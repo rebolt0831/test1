@@ -3,6 +3,7 @@
 
 import { verifySession, getCookie } from "../_lib/session.js";
 import { avatarFields } from "../_lib/avatar.js";
+import { plateKey } from "../_lib/plates.js";
 import { remember } from "../_lib/edge.js";
 
 export async function onRequestGet({ request, env }) {
@@ -34,6 +35,8 @@ export async function onRequestGet({ request, env }) {
       if (user.id !== id) return null;
       return { ...avatarFields(user, member, guild), displayName: member?.nick || user.global_name || user.username };
     }).catch(() => null);
+    const key = await plateKey(env, id, appearance?.nameplate)
+    if (key) appearance.nameplate.webp = key
     return Response.json(appearance ? { id, loginAt: payload.loginAt || 0, ...appearance } : {}, { status: appearance ? 200 : 503, headers });
   }
 
@@ -56,6 +59,8 @@ export async function onRequestGet({ request, env }) {
       }
     : { loggedIn: false };
 
+  const key = await plateKey(env, payload?.id, body.nameplate)
+  if (key) body.nameplate.webp = key
   if (token && !payload) headers["Set-Cookie"] = "session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
   return new Response(JSON.stringify(body), { headers });
 }

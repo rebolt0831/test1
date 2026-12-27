@@ -1,11 +1,12 @@
 import { teamRole } from "../_lib/session.js";
 import { avatarFields } from "../_lib/avatar.js";
+import { registerPlate } from "../_lib/plates.js";
 // GET /auth/callback?code=...&state=...
 // Discord redirects here after the user approves the login.
 
 import { signSession } from "../_lib/session.js";
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state") || "/exclusive/";
@@ -86,6 +87,8 @@ export async function onRequestGet({ request, env }) {
     exp: issuedAt + seconds * 1000,
   };
   const token = await signSession(payload, env.SESSION_SECRET);
+  if (payload.nameplate) waitUntil(registerPlate(env, user.id, payload.nameplate, true)
+    .catch(() => console.warn("Nameplate registration unavailable")))
 
   const redirectTo = new URL(state, url).toString();
   return new Response(null, {

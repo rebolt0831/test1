@@ -205,7 +205,23 @@
       if (!frame.isConnected) return
       backdrop.append(still)
       summary.prepend(backdrop)
-      if (!animatedPlates.matches || !(await supportsPlateTransparency()) || !backdrop.isConnected) return
+      if (!animatedPlates.matches) return
+      const mobile = matchMedia("(pointer: coarse), (hover: none), (max-width: 760px)").matches
+      const hasWebp = /^[a-f0-9]{64}$/.test(plate.webp)
+      function converted(attempt = 0) {
+        if (!hasWebp || !backdrop.isConnected) return
+        const image = new Image()
+        image.alt = ""
+        image.onload = () => {
+          if (backdrop.isConnected) backdrop.replaceChildren(image)
+        }
+        image.onerror = () => {
+          if (attempt < 2) setTimeout(() => converted(attempt + 1), 60000)
+        }
+        image.src = "/r2/nameplates/" + plate.webp + ".webp"
+      }
+      if (mobile && hasWebp) return converted()
+      if (!(await supportsPlateTransparency()) || !backdrop.isConnected) return
       const video = document.createElement("video")
       video.defaultMuted = video.muted = video.loop = video.playsInline = video.autoplay = true
       video.onplaying = () => { still.hidden = true }
@@ -213,6 +229,7 @@
       const fallback = () => {
         still.hidden = false
         video.remove()
+        converted()
       }
       video.onerror = fallback
       video.src = base + "asset.webm"

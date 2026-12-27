@@ -1,6 +1,6 @@
 import { records } from "../_lib/records.js"
 import { imageData, source, removeCover, publishedIds, trimShowcase, saveBoard } from "../_lib/covers.js"
-const issuer = "https://token.actions.githubusercontent.com"
+import { scheduled } from "../_lib/actions.js"
 const workflow = "rebolt0831/test1/.github/workflows/showcase.yml@refs/heads/main"
 const sources = [
   {
@@ -19,47 +19,6 @@ const sources = [
   },
 ]
 const perCheck = sources.reduce((sum, source) => sum + source.cap, 0)
-const decode = (value) =>
-  Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0))
-const encoder = new TextEncoder()
-async function scheduled(request) {
-  try {
-    const [header, body, sig] = request.headers
-      .get("Authorization")
-      .replace(/^Bearer /, "")
-      .split(".")
-    const parse = (value) => JSON.parse(new TextDecoder().decode(decode(value)))
-    const { kid, alg } = parse(header),
-      claims = parse(body),
-      now = Date.now() / 1000
-    if (
-      alg !== "RS256" ||
-      claims.iss !== issuer ||
-      claims.aud !== "sceneagb-showcase" ||
-      claims.workflow_ref !== workflow ||
-      !["schedule", "workflow_dispatch", "push"].includes(claims.event_name) ||
-      !(claims.exp > now && claims.nbf <= now + 10)
-    )
-      return false
-    const { keys } = await (await fetch(issuer + "/.well-known/jwks")).json()
-    const key = await crypto.subtle.importKey(
-      "jwk",
-      keys.find((k) => k.kid === kid),
-      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-      false,
-      ["verify"],
-    )
-    return crypto.subtle.verify(
-      "RSASSA-PKCS1-v1_5",
-      key,
-      decode(sig),
-      encoder.encode(header + "." + body),
-    )
-  } catch {
-    return false
-  }
-}
-
 function candidate(row, start, now, platform) {
   const date = Date.parse(row.postedAt)
   const caption = String(row.caption || "")
@@ -83,7 +42,7 @@ function candidate(row, start, now, platform) {
 }
 
 export async function onRequestPost({ request, env }) {
-  if (!(await scheduled(request))) return new Response("Forbidden", { status: 403 })
+  if (!(await scheduled(request, workflow, "sceneagb-showcase"))) return new Response("Forbidden", { status: 403 })
   const params = new URL(request.url).searchParams
   if (params.has("covers")) return repairCovers(records(env), request, params.get("covers"))
   if (!env.APIFY_TOKEN) return new Response("Awaiting Apify configuration")
