@@ -1,7 +1,7 @@
 import { records } from "../_lib/records.js"
 import { verifySession, getCookie, isLiveAdmin } from "../_lib/session.js"
-import { publishedIds, removeCover } from "../_lib/covers.js"
-import { boardItems, remember, invalidate, publicCover } from "../_lib/edge.js"
+import { publishedIds, trimShowcase, saveBoard } from "../_lib/covers.js"
+import { boardItems, remember, invalidate } from "../_lib/edge.js"
 
 const reply = (data, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } })
@@ -105,14 +105,7 @@ export async function onRequest({ request, env }) {
       entry.url = String(body.url || "").slice(0, 1000)
       if (!entry.credit || !/^https:\/\//i.test(entry.url))
         return fail("Editor credit and HTTPS link required")
-      if (!editing) {
-        // The public grid holds four rows of six, independent of the admin's device.
-        const overflow = items.filter((other) => other.type === "edit").slice(23)
-        for (const old of overflow) {
-          removedIds.push(old.id)
-          items.splice(items.indexOf(old), 1)
-        }
-      }
+      if (!editing) removedIds.push(...trimShowcase(items, 1))
     } else {
       entry.title = clean("title")
       if (!entry.title) return fail("Title required")
@@ -126,14 +119,7 @@ export async function onRequest({ request, env }) {
     await kv.put(submittedKey, JSON.stringify(item), { metadata: summary })
     await invalidate(request, "requests")
   } else {
-    await kv.put(key, JSON.stringify(items))
-    await invalidate(request, "board")
-    const current = publishedIds(items)
-    for (const id of previous) {
-      if (current.has(id)) continue
-      await publicCover(request, id).then(({ cache, key }) => cache.delete(key)).catch(() => {})
-      await removeCover(kv, id).catch(() => console.warn("Cover cleanup pending", id))
-    }
+    await saveBoard(kv, request, items, previous)
   }
   return reply({
     ok: true,

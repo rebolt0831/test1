@@ -96,7 +96,7 @@ const siteFields = {
   },
   Showcase: {
     showcaseTitle: "Editor showcase",
-    showcaseInfo: "Made with sceneagb packs and shared with permission.",
+    showcaseInfo: "Community edits featuring sceneagb. Select an edit to watch the original post.",
   },
   Exclusive: {
     exclusiveTitle: "Exclusive scenepacks",

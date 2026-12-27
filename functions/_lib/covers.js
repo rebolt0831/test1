@@ -1,3 +1,5 @@
+import { invalidate, publicCover } from "./edge.js"
+
 export function source(url) {
   const tik = /^https:\/\/(?:www\.)?tiktok\.com\/@([\w.]+)\/video\/(\d{15,24})(?:[/?#]|$)/i.exec(url)
   if (tik) return { id: tik[2], page: "https://www.tiktok.com/@" + tik[1] + "/video/" + tik[2] }
@@ -53,5 +55,22 @@ export async function fromPage(post) {
       signal: AbortSignal.timeout(8000),
     })
     if (embed.ok) return imageData((await embed.json()).thumbnail_url)
+  }
+}
+
+export function trimShowcase(items, incoming) {
+  const overflow = items.filter(item => item.type === "edit").slice(24 - incoming)
+  for (const old of overflow) items.splice(items.indexOf(old), 1)
+  return overflow.map(old => old.id)
+}
+
+export async function saveBoard(kv, request, items, previous) {
+  await kv.put("community:v1", JSON.stringify(items))
+  await invalidate(request, "board")
+  const current = publishedIds(items)
+  for (const id of previous) {
+    if (current.has(id)) continue
+    await publicCover(request, id).then(({ cache, key }) => cache.delete(key)).catch(() => {})
+    await removeCover(kv, id).catch(() => console.warn("Cover cleanup pending", id))
   }
 }

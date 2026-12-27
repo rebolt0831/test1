@@ -168,11 +168,11 @@
     backdrop.className = "nameplate"
     backdrop.setAttribute("aria-hidden", "true")
     const colors = new Map(Object.entries({
-      crimson:"#782639", berry:"#772852", sky:"#285481", teal:"#15595a", forest:"#244936",
+      crimson:"#782639", berry:"#772852", sky:"#285481", teal:"#36595c", forest:"#244936",
       bubble_gum:"#904675", violet:"#573281", cobalt:"#283f83", clover:"#346532",
       lemon:"#796024", white:"#575962",
     }))
-    backdrop.style.backgroundColor = colors.get(plate.palette) || "#373441"
+    backdrop.style.backgroundColor = colors.get(plate.palette?.toLowerCase()) || "#373441"
     const still = new Image()
     still.alt = ""
     still.onload = () => {

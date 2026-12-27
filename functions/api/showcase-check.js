@@ -1,5 +1,5 @@
 import { records } from "../_lib/records.js"
-import { imageData, source, removeCover } from "../_lib/covers.js"
+import { imageData, source, removeCover, publishedIds, trimShowcase, saveBoard } from "../_lib/covers.js"
 const issuer = "https://token.actions.githubusercontent.com"
 const workflow = "rebolt0831/test1/.github/workflows/showcase.yml@refs/heads/main"
 const sources = [
@@ -87,7 +87,7 @@ export async function onRequestPost({ request, env }) {
   const params = new URL(request.url).searchParams
   if (params.has("covers")) return repairCovers(records(env), request, params.get("covers"))
   if (!env.APIFY_TOKEN) return new Response("Awaiting Apify configuration")
-  return check(env)
+  return check(env, request)
 }
 
 // The scheduled runner can retrieve covers when the platform returns no image to Pages.
@@ -142,7 +142,7 @@ async function repairCovers(kv, request, id) {
   return Response.json([...missing.values()], { headers: { "Cache-Control": "no-store" } })
 }
 
-export async function check(env) {
+export async function check(env, request) {
   const kv = records(env)
   const now = Date.now()
   const state = (await kv.get("tracker:state", "json")) || { start: now }
@@ -230,28 +230,40 @@ export async function check(env) {
       input,
     )
     const seen = new Set()
-    let added = 0
+    const matches = []
     for (const row of rows.slice(0, count)) {
       const item = candidate(row, state.start, now, name)
       if (!item || seen.has(item.id)) continue
       seen.add(item.id)
       const key = "tracker:clip:" + item.id
       if (await kv.get(key)) continue
-      const coverUrl = row.cover || row.thumbnailUrl || row.videoMeta?.coverUrl
-      const cover = await imageData(coverUrl).catch(() => null)
-      if (cover)
-        await kv
-          .put("preview:" + item.id, cover.bytes, {
-            metadata: { type: cover.type },
-            expirationTtl: 1209600,
-          })
-          .catch(() => {})
-      await kv.put(key, JSON.stringify(item), {
-        metadata: { id: item.id, date: item.date, credit: item.credit },
-      })
-      added++
+      matches.push({ item, coverUrl: row.cover || row.thumbnailUrl || row.videoMeta?.coverUrl })
     }
-    return { returned: Math.min(rows.length, count), matched: seen.size, added }
+    const result = { returned: Math.min(rows.length, count), matched: seen.size, added: 0 }
+    if (!matches.length) return result
+    const items = (await kv.get("community:v1", "json")) || []
+    const previous = publishedIds(items)
+    const fresh = matches.filter(({ item }) => !previous.has(item.id))
+      .sort((a, b) => b.item.date - a.item.date)
+    if (fresh.length) {
+      trimShowcase(items, fresh.length)
+      if (items.length + fresh.length > 100) throw Error("Board full")
+      items.unshift(...fresh.map(({ item }) => ({
+        id: crypto.randomUUID(), type: "edit", credit: item.credit, url: item.url,
+      })))
+      await saveBoard(kv, request, items, previous)
+      result.added = fresh.length
+    }
+    // Remember even manually published matches so moderation survives the next scan.
+    await Promise.all(matches.map(({ item }) =>
+      kv.put("tracker:clip:" + item.id, "seen", { expirationTtl: 604800 })))
+    for (const { item, coverUrl } of fresh) {
+      const cover = await imageData(coverUrl).catch(() => null)
+      if (cover) await kv.put("cover:" + item.id, cover.bytes, {
+        metadata: { type: cover.type },
+      }).catch(() => {})
+    }
+    return result
   }
   const results = await Promise.allSettled(sources.map(search))
   state.searches = sources.map(({name}, i) => ({ name, ...results[i].value }))
