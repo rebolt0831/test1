@@ -85,9 +85,45 @@ function candidate(row, start, now, platform) {
 export async function onRequestPost({ request, env }) {
   if (!(await scheduled(request))) return new Response("Forbidden", { status: 403 })
   const params = new URL(request.url).searchParams
+  if (params.has("publishPending")) return publishPending(records(env), request)
   if (params.has("covers")) return repairCovers(records(env), request, params.get("covers"))
   if (!env.APIFY_TOKEN) return new Response("Awaiting Apify configuration")
   return check(env, request)
+}
+
+// One-time transition for edits collected before automatic publishing.
+export async function publishPending(kv, request) {
+  const prefix = "tracker:clip:"
+  const queue = []
+  let cursor
+  do {
+    const page = await kv.list({ prefix, cursor })
+    for (const key of page.keys) if (key.metadata) queue.push(key)
+    cursor = page.list_complete ? null : page.cursor
+  } while (cursor)
+  const items = (await kv.get("community:v1", "json")) || []
+  const previous = publishedIds(items)
+  const fresh = []
+  const processed = []
+  for (const key of queue.sort((a,b) => b.metadata.date - a.metadata.date)) {
+    const raw = await kv.get(key.name)
+    if (!raw || raw === "seen") continue
+    const clip = JSON.parse(raw)
+    const post = source(clip.url)
+    if (!post || prefix + post.id !== key.name || !clip.credit) continue
+    if (!previous.has(post.id)) {
+      if (fresh.length === 24) break
+      fresh.push({id: crypto.randomUUID(), type:"edit", credit:clip.credit, url:post.page})
+    }
+    processed.push(key.name)
+  }
+  if (fresh.length) {
+    trimShowcase(items, fresh.length)
+    if (items.length + fresh.length > 100) throw Error("Board full")
+    await saveBoard(kv, request, [...fresh, ...items], previous)
+  }
+  for (const key of processed) await kv.put(key, "seen", {expirationTtl:604800})
+  return Response.json({published:fresh.length, processed:processed.length, remaining:queue.length-processed.length})
 }
 
 // The scheduled runner can retrieve covers when the platform returns no image to Pages.
