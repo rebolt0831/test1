@@ -404,6 +404,7 @@ function setupRows() {
     const stride = () =>
       strip.firstElementChild.getBoundingClientRect().width + parseFloat(getComputedStyle(strip).columnGap)
     let frame = null, target = 0, settleTimer, touching = false
+    let sampleTime = 0, sampleX = 0, velocity = 0, coasting = false
     const stop = () => {
       clearTimeout(settleTimer)
       if (frame === null) return
@@ -413,14 +414,15 @@ function setupRows() {
     }
     for (const event of ["pointerdown", "wheel", "keydown"])
       strip.addEventListener(event, stop, { passive: true })
-    const move = (dir) => {
+    const move = (dir, speed = 0) => {
       clearTimeout(settleTimer)
       const step = stride()
       const count = Math.max(1, Math.round(strip.clientWidth / step))
       const start = strip.scrollLeft
-      const index = Math.round((frame === null ? start : target) / step)
+      const projected = start + speed * 160
+      const index = Math.round((frame === null ? projected : target) / step)
       const end = Math.max(0, Math.min(strip.scrollWidth - strip.clientWidth, (index + dir * count) * step))
-      if (!dir && Math.abs(end - start) < 1) return
+      if (!dir && Math.abs(end - start) < 1 && !speed) return
       if (frame !== null && end === target) return
       if (frame !== null) cancelAnimationFrame(frame)
       target = end
@@ -433,12 +435,16 @@ function setupRows() {
       strip.style.scrollSnapType = "none"
       const duration = dir
         ? 460 + 280 * Math.min(1, Math.abs(end - start) / strip.clientWidth)
-        : 210 + 140 * Math.min(1, Math.abs(end - start) / step * 2)
+        : 190 + 150 * Math.min(1, Math.abs(end - start) / step * 2)
+      // Match the incoming velocity, then ease to zero at the card boundary.
+      const tangent = Math.sign(speed) * Math.min(Math.abs(speed) * duration, 3 * Math.abs(end - start))
       const began = performance.now()
       const slide = now => {
         if (!strip.isConnected) return stop()
         const t = Math.min(1, Math.max(0, (now - began) / duration))
-        strip.scrollLeft = start + (end - start) * (1 - Math.cos(Math.PI * t)) / 2
+        strip.scrollLeft = dir
+          ? start + (end - start) * (1 - Math.cos(Math.PI * t)) / 2
+          : start + (end - start) * t * t * (3 - 2 * t) + tangent * t * (1 - t) ** 2
         if (t < 1) frame = requestAnimationFrame(slide)
         else stop()
       }
@@ -446,8 +452,9 @@ function setupRows() {
     }
     prev.onclick = () => move(-1)
     next.onclick = () => move(1)
-    // Leave momentum to the browser. Only align the remaining fraction of a card.
+    // Keep native swiping until the flick slows. Fall back for drags without inertia.
     const settle = () => {
+      coasting = false
       if (!touching && frame === null && strip.isConnected && getComputedStyle(strip).scrollSnapType === "none")
         move(0)
     }
@@ -457,15 +464,36 @@ function setupRows() {
     }
     strip.addEventListener("touchstart", () => {
       touching = true
+      coasting = false
       stop()
     }, { passive: true })
     for (const event of ["touchend", "touchcancel"])
       strip.addEventListener(event, e => {
         touching = e.touches.length > 0
+        coasting = !touching && getComputedStyle(strip).scrollSnapType === "none"
+        sampleTime = performance.now()
+        sampleX = strip.scrollLeft
+        velocity = 0
         scheduleSettle()
       }, { passive: true })
     strip.addEventListener("scrollend", settle)
-    strip.addEventListener("scroll", scheduleSettle, { passive: true })
+    strip.addEventListener("scroll", () => {
+      scheduleSettle()
+      if (!coasting || frame !== null) return
+      const now = performance.now()
+      const elapsed = now - sampleTime
+      if (elapsed < 32) return
+      const x = strip.scrollLeft
+      const speed = (x - sampleX) / elapsed
+      sampleTime = now
+      sampleX = x
+      if (speed * velocity > 0 && Math.abs(speed) <= Math.abs(velocity) &&
+          Math.abs(speed) < 0.35 && x > 0 && x < strip.scrollWidth - strip.clientWidth) {
+        coasting = false
+        move(0, speed)
+      }
+      velocity = speed
+    }, { passive: true })
     strip.onscroll = update
     strip.scrollLeft = (history.state?.rows?.[rail.dataset.mode] || 0) * stride()
     update()
