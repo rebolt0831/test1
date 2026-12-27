@@ -3,10 +3,10 @@
 
 import { verifySession, getCookie } from "../_lib/session.js";
 import { avatarFields } from "../_lib/avatar.js";
-import { plateKey } from "../_lib/plates.js";
+import { plateKey, registerPlate } from "../_lib/plates.js";
 import { remember } from "../_lib/edge.js";
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   const token = getCookie(request, "session");
   const payload = await verifySession(token, env.SESSION_SECRET);
   const headers = { "Content-Type": "application/json", "Cache-Control": "private, no-store" };
@@ -35,8 +35,11 @@ export async function onRequestGet({ request, env }) {
       if (user.id !== id) return null;
       return { ...avatarFields(user, member, guild), displayName: member?.nick || user.global_name || user.username };
     }).catch(() => null);
-    const key = await plateKey(env, id, appearance?.nameplate)
-    if (key) appearance.nameplate.webp = key
+    const key = await plateKey(env, appearance?.nameplate)
+    if (key) {
+      appearance.nameplate.webp = key
+      waitUntil(registerPlate(env, appearance.nameplate, false).catch(() => console.warn("Nameplate refresh unavailable")))
+    }
     return Response.json(appearance ? { id, loginAt: payload.loginAt || 0, ...appearance } : {}, { status: appearance ? 200 : 503, headers });
   }
 
@@ -59,7 +62,7 @@ export async function onRequestGet({ request, env }) {
       }
     : { loggedIn: false };
 
-  const key = await plateKey(env, payload?.id, body.nameplate)
+  const key = await plateKey(env, body.nameplate)
   if (key) body.nameplate.webp = key
   if (token && !payload) headers["Set-Cookie"] = "session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
   return new Response(JSON.stringify(body), { headers });

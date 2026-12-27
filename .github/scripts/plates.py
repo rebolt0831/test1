@@ -41,22 +41,32 @@ def convert(src, dest):
             raise ValueError("Transparency missing")
     raise ValueError("Animation too large")
 
+def convert_row(row):
+    asset = row["asset"]
+    if not re.fullmatch(r"nameplates/(?:[\w-]+/)+", asset) or hashlib.sha256(asset.encode()).hexdigest() != row["id"]:
+        raise ValueError("Invalid asset")
+    with tempfile.TemporaryDirectory() as directory:
+        src = Path(directory)/"source.webm"
+        source = urllib.request.Request("https://cdn.discordapp.com/assets/collectibles/"+asset+"asset.webm",headers={"User-Agent":"SceneAGB-Nameplates/1.0"})
+        with urllib.request.urlopen(source, timeout=30) as response:
+            data = response.read(16000001)
+            if len(data)>16000000:
+                raise ValueError("Source too large")
+            src.write_bytes(data)
+        output = convert(src, Path(directory)/"plate.webp")
+        call("?id="+row["id"],output)
+        print("Verified and saved animation:",len(output),"bytes")
+
 def main():
+    failed = 0
     for row in json.loads(call()):
-        asset = row["asset"]
-        if not re.fullmatch(r"nameplates/(?:[\w-]+/)+", asset) or hashlib.sha256(asset.encode()).hexdigest() != row["id"]:
-            raise ValueError("Invalid asset")
-        with tempfile.TemporaryDirectory() as directory:
-            src = Path(directory)/"source.webm"
-            source = urllib.request.Request("https://cdn.discordapp.com/assets/collectibles/"+asset+"asset.webm",headers={"User-Agent":"SceneAGB-Nameplates/1.0"})
-            with urllib.request.urlopen(source, timeout=30) as response:
-                data = response.read(16000001)
-                if len(data)>16000000:
-                    raise ValueError("Source too large")
-                src.write_bytes(data)
-            output = convert(src, Path(directory)/"plate.webp")
-            call("?id="+row["id"],output)
-            print("Verified and saved animation:",len(output),"bytes")
+        try:
+            convert_row(row)
+        except Exception as error:
+            print("Conversion failed:", type(error).__name__)
+            failed += 1
+    if failed:
+        raise RuntimeError(f"{failed} conversion(s) failed")
 
 if __name__ == "__main__":
     main()

@@ -87,7 +87,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     exp: issuedAt + seconds * 1000,
   };
   const token = await signSession(payload, env.SESSION_SECRET);
-  if (payload.nameplate) waitUntil(registerPlate(env, user.id, payload.nameplate, true)
+  if (payload.nameplate) waitUntil(registerPlate(env, payload.nameplate, true)
     .catch(() => console.warn("Nameplate registration unavailable")))
 
   const redirectTo = new URL(state, url).toString();
