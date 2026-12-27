@@ -265,7 +265,6 @@ img {
   overscroll-behavior-inline: contain;
 }
 .rail .grid[data-swipe] {
-  touch-action: pan-y pinch-zoom;
   scroll-snap-type: none;
   user-select: none;
   -webkit-user-select: none;

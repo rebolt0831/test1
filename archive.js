@@ -441,36 +441,42 @@ function setupRows() {
     }
     prev.onclick = () => move(-1)
     next.onclick = () => move(1)
-    if (window.PointerEvent && matchMedia("(any-pointer: coarse), (max-width: 760px)").matches) {
+    if (navigator.maxTouchPoints > 0 || "ontouchstart" in window) {
       strip.dataset.swipe = ""
       let drag = null, blockClick = false
-      strip.addEventListener("pointerdown", e => {
+      strip.addEventListener("touchstart", e => {
+        stop()
         blockClick = false
-        if (e.pointerType !== "touch" || !e.isPrimary) {
+        if (e.touches.length !== 1) {
           drag = null
           return
         }
-        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, left: strip.scrollLeft,
-          samples: [{ x: e.clientX, time: e.timeStamp }], active: false }
-      })
-      strip.addEventListener("pointermove", e => {
-        if (!drag || drag.id !== e.pointerId) return
-        const dx = drag.x - e.clientX
+        const { clientX: x, clientY: y } = e.touches[0]
+        drag = { x, y, left: strip.scrollLeft, samples: [{ x, time: e.timeStamp }], active: false }
+      }, { passive: true })
+      strip.addEventListener("touchmove", e => {
+        // Leave scrolling to Safari if it has already claimed the gesture.
+        if (!drag || e.touches.length !== 1 || !e.cancelable) {
+          drag = null
+          return
+        }
+        const { clientX: x, clientY: y } = e.touches[0]
+        const dx = drag.x - x
         if (!drag.active) {
-          const dy = drag.y - e.clientY
-          if (Math.max(Math.abs(dx), Math.abs(dy)) < 5) return
+          const dy = drag.y - y
+          if (Math.max(Math.abs(dx), Math.abs(dy)) < 3) return
           if (Math.abs(dy) > Math.abs(dx)) {
             drag = null
             return
           }
           drag.active = blockClick = true
-          strip.setPointerCapture(e.pointerId)
         }
+        e.preventDefault()
         strip.scrollLeft = drag.left + dx
         const samples = drag.samples
-        samples.push({ x: e.clientX, time: e.timeStamp })
+        samples.push({ x, time: e.timeStamp })
         while (samples.length > 2 && samples[0].time < e.timeStamp - 90) samples.shift()
-      })
+      }, { passive: false })
       strip.addEventListener("click", e => {
         if (blockClick && e.detail) {
           e.preventDefault()
@@ -478,12 +484,12 @@ function setupRows() {
         }
       }, true)
       const release = e => {
-        if (!drag || e.pointerId !== drag.id) return
+        if (!drag) return
         const { active, samples } = drag
         drag = null
         if (!active) return
         const first = samples[0], last = samples[samples.length - 1]
-        const speed = e.type === "pointercancel" || e.timeStamp - last.time > 80 ? 0 :
+        const speed = e.type === "touchcancel" || e.timeStamp - last.time > 80 ? 0 :
           (first.x - last.x) / Math.max(16, e.timeStamp - first.time)
         const start = strip.scrollLeft, step = stride()
         const max = strip.scrollWidth - strip.clientWidth
@@ -508,8 +514,8 @@ function setupRows() {
         }
         frame = requestAnimationFrame(glide)
       }
-      strip.addEventListener("pointerup", release)
-      strip.addEventListener("pointercancel", release)
+      strip.addEventListener("touchend", release, { passive: true })
+      strip.addEventListener("touchcancel", release, { passive: true })
     }
     strip.onscroll = update
     strip.scrollLeft = (history.state?.rows?.[rail.dataset.mode] || 0) * stride()
