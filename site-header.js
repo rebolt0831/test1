@@ -167,6 +167,7 @@
     const backdrop = document.createElement("span")
     backdrop.className = "nameplate"
     backdrop.setAttribute("aria-hidden", "true")
+    backdrop.dataset.palette = String(plate.palette || "").toLowerCase()
     const still = new Image()
     still.alt = ""
     still.onload = () => {

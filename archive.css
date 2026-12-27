@@ -1856,11 +1856,26 @@ header .brand {
 .profile .nameplate {
   position: absolute;
   inset: 0;
+  /* Discord supplies a palette name. Paint behind the transparent artwork
+     across the full summary, including the avatar and variable-width name. */
+  --plate-colour: #535763;
+  background: linear-gradient(90deg, color-mix(in srgb, #303238 85%, var(--plate-colour)), var(--plate-colour) 90%);
   border-radius: inherit;
   overflow: hidden;
   z-index: -1;
   pointer-events: none;
 }
+.nameplate[data-palette="teal"] { --plate-colour: #31666b; }
+.nameplate[data-palette="sky"] { --plate-colour: #365f81; }
+.nameplate[data-palette="cobalt"] { --plate-colour: #344e89; }
+.nameplate[data-palette="crimson"] { --plate-colour: #782639; }
+.nameplate[data-palette="berry"] { --plate-colour: #772852; }
+.nameplate[data-palette="forest"] { --plate-colour: #244936; }
+.nameplate[data-palette="bubble_gum"] { --plate-colour: #904675; }
+.nameplate[data-palette="violet"] { --plate-colour: #573281; }
+.nameplate[data-palette="clover"] { --plate-colour: #346532; }
+.nameplate[data-palette="lemon"] { --plate-colour: #796024; }
+.nameplate[data-palette="white"] { --plate-colour: #636570; }
 .nameplate img, .nameplate video {
   position: absolute;
   inset: 0;

@@ -85,17 +85,6 @@ function candidate(row, start, now, platform) {
 export async function onRequestPost({ request, env }) {
   if (!(await scheduled(request))) return new Response("Forbidden", { status: 403 })
   const params = new URL(request.url).searchParams
-  if (params.get("dismissLegacy") === "118") {
-    const db = env.SCENEAGB_DB
-    const filter = "name GLOB 'tracker:clip:*' AND metadata IS NOT NULL AND metadata != 'null' AND value != 'seen' AND (expires IS NULL OR expires > unixepoch())"
-    const count = "SELECT count(*) AS pending FROM sceneagb_records WHERE " + filter
-    const [update, verify] = await db.batch([
-      db.prepare("UPDATE sceneagb_records SET value='seen',metadata='null',live=1,expires=unixepoch()+604800 WHERE (" + count + ")=118 AND " + filter),
-      db.prepare(count),
-    ])
-    const remaining = verify.results[0].pending
-    return Response.json({ dismissed: update.meta.changes, remaining }, {status: remaining ? 409 : 200})
-  }
   if (params.has("covers")) return repairCovers(records(env), request, params.get("covers"))
   if (!env.APIFY_TOKEN) return new Response("Awaiting Apify configuration")
   return check(env, request)
