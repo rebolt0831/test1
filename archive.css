@@ -1872,12 +1872,6 @@ header .brand {
 }
 .nameplate [hidden] { display: none; }
 .nameplate img:not([hidden]) + video { opacity: 0; }
-.nameplate::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, #303438 0%, rgba(48,52,56,.58) 40%, transparent 78%);
-}
 .profile summary::-webkit-details-marker {
   display: none;
 }
