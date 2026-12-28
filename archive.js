@@ -542,7 +542,7 @@ function section(title, list, mode) {
       </div></div>${grid(items, mode, true)}</section>`
   }
   return (
-    '<section><div class="split"><h2>' +
+    '<section class="packPreview"><div class="split"><h2>' +
     title +
     "</h2>" +
     (mode ? '<a class="plain" href="#browse/' + mode + '">View all →</a>' : "") +

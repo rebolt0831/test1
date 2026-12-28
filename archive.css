@@ -182,7 +182,7 @@ section {
 }
 .grid {
   display: grid;
-  --cols: 6;
+  --cols: 5;
   --gap: 16px;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   gap: 24px var(--gap);
@@ -415,6 +415,11 @@ footer {
   background: var(--panel);
   border-radius: 10px;
   margin: 12px 0;
+}
+@media (min-width: 1051px) {
+  .packPreview .grid > :nth-child(n + 6) {
+    display: none;
+  }
 }
 @media (max-width: 1050px) {
   .grid {
@@ -1518,6 +1523,12 @@ header {
   clip-path: none;
   flex-wrap: nowrap;
 }
+@media (min-width: 1920px) {
+  header {
+    width: min(69.792vw, 1593px);
+    aspect-ratio: 1340 / 64;
+  }
+}
 header nav {
   width: auto;
   order: 0;
@@ -2074,11 +2085,14 @@ header .brand {
 }
 main .hero {
   box-sizing: border-box;
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  height: clamp(278px, 20vw, 390px);
+  height: auto;
+  min-height: 278px;
+  aspect-ratio: 4.6;
   padding: clamp(26px, 4vw, 90px);
   margin: 0 0 clamp(22px, 2vw, 38px);
 }
@@ -2105,6 +2119,8 @@ main .hero > * {
 }
 @media (max-width: 760px) {
   main .hero {
+    min-height: 0;
+    aspect-ratio: auto;
     height: 230px;
     padding: 20px;
   }

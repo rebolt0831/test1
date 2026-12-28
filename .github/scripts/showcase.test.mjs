@@ -10,7 +10,7 @@ const env = { APIFY_TOKEN:"test", SCENEAGB_KV:{
   put(k, value) { store.set(k,value) },
   delete(k) { store.delete(k) },
 }}
-const old = Array.from({length:24}, (_,i)=>({id:String(i),type:"edit",url:"https://www.tiktok.com/@old/video/"+(100000000000000+i)}))
+const old = Array.from({length:30}, (_,i)=>({id:String(i),type:"edit",url:"https://www.tiktok.com/@old/video/"+(100000000000000+i)}))
 store.set("community:v1",JSON.stringify([{type:"soon",title:"Keep"},...old]))
 let used = 0
 let runs=0
@@ -41,9 +41,9 @@ const entry = board()[0]
 assert.equal(entry.credit,"@test")
 assert.equal(entry.type,"edit")
 assert.equal(entry.caption,undefined)
-assert.equal(board().length,25)
+assert.equal(board().length,31)
 assert.equal(board()[1].title,"Keep")
-assert.equal(board().at(-1).id,"22")
+assert.equal(board().at(-1).id,"28")
 Object.assign(env,{SESSION_SECRET:"mock",DISCORD_GUILD_ID:"1",DISCORD_BOT_TOKEN:"mock"})
 const cookie="session="+await signSession({username:"tester",id:"1",exp:Date.now()+60000,isAdmin:true},"mock")
 async function moderate(action) {
@@ -56,7 +56,7 @@ await moderate("update")
 assert.equal(board()[0].credit,"@corrected")
 await moderate("remove")
 assert.equal((await run())[0].added,0)
-assert.equal(board().length,24)
+assert.equal(board().length,30)
 assert.ok(!board().some(item=>item.url===entry.url))
 used=4
 store.delete("tracker:reservation")

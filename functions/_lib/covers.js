@@ -59,7 +59,7 @@ export async function fromPage(post) {
 }
 
 export function trimShowcase(items, incoming) {
-  const overflow = items.filter(item => item.type === "edit").slice(24 - incoming)
+  const overflow = items.filter(item => item.type === "edit").slice(30 - incoming)
   for (const old of overflow) items.splice(items.indexOf(old), 1)
   return overflow.map(old => old.id)
 }
