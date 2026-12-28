@@ -1039,7 +1039,6 @@ footer {
 }
 .gate {
   margin: 30px auto 60px;
-  max-width: 1360px;
   padding: clamp(18px, 3vw, 36px);
   background: linear-gradient(110deg, #ad78ec1c, transparent 45%), var(--panel);
   border: 1px solid var(--line);
