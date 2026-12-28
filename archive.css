@@ -96,6 +96,12 @@ footer {
   width: min(92%, 2100px);
   margin: auto;
 }
+@media (min-width: 1051px) {
+  main,
+  footer {
+    width: min(81.6%, 2100px);
+  }
+}
 header {
   padding: 15px 0;
 }
@@ -2094,6 +2100,7 @@ main .hero {
   min-height: 278px;
   aspect-ratio: 4.6;
   padding: clamp(26px, 4vw, 90px);
+  padding-block: clamp(26px, 3vw, 90px);
   margin: 0 0 clamp(22px, 2vw, 38px);
 }
 main .hero .label {
